@@ -25,7 +25,7 @@
   남아 있는 주기 신호임. 한 주기 = 두 걸음 (그 다리가 한 번 앞뒤로 다 움직임).
   제자리에 서 있으면 평균을 넘지 않아 경계가 안 잡힘 -- 그때는 시간축으로 떨어짐.
 
-  **분산**: `tools/latency_viewer.html` 과 같은 모양 -- 관절마다 모든 줄의 |토크|
+  **분포**: `tools/latency_viewer.html` 과 같은 모양 -- 관절마다 모든 줄의 |토크|
   히스토그램, p50/p95/p99/최대, 아래에 표. x 축은 **부호를 버린 크기**임 (미는
   쪽과 버티는 쪽을 한 분포로 봄). 상한을 켜면 x 축이 상한까지 늘어나서 분포가
   천장에서 얼마나 떨어져 있는지가 그대로 보임.
@@ -106,7 +106,7 @@ td.bad { color: var(--limit); font-weight: 600; }
     <select id="mode">
       <option value="cycle">주기 겹침</option>
       <option value="time">전체 시간</option>
-      <option value="hist">분산</option>
+      <option value="hist">분포</option>
     </select>
   </label>
   <label class="row" title="보여 줄 다리">다리
@@ -128,7 +128,7 @@ td.bad { color: var(--limit); font-weight: 600; }
       <input id="c1" type="number" min="1" step="1" value="999">
     </label>
   </span>
-  <label class="row hidden" id="xbox" title="분산 x 축을 어디까지 그릴지">x 축
+  <label class="row hidden" id="xbox" title="분포 x 축을 어디까지 그릴지">x 축
     <select id="xaxis">
       <option value="peak" selected>분포</option>
       <option value="limit">상한까지</option>
@@ -143,7 +143,7 @@ td.bad { color: var(--limit); font-weight: 600; }
       <option value="10">10 Nm</option>
     </select>
   </label>
-  <label class="row" title="모든 칸의 y 축을 가장 큰 값에 맞춤. 끄면 같은 관절 좌우끼리만 맞춤"><input type="checkbox" id="share"> y 축 전부 공유</label>
+  <label class="row" id="sharebox" title="모든 칸의 y 축을 가장 큰 값에 맞춤. 끄면 같은 관절 좌우끼리만 맞춤"><input type="checkbox" id="share"> y 축 전부 공유</label>
   <label class="row" title="상한선을 가림"><input type="checkbox" id="showlim" checked> 상한</label>
   <span class="meta" id="meta">sim/rollout.py --log 이 남긴 JSON</span>
 </header>
@@ -151,7 +151,7 @@ td.bad { color: var(--limit); font-weight: 600; }
 <div id="legend" class="hidden">
   <span><i></i>토크 (겹침에서는 중앙값)</span>
   <span id="lg-each" class="hidden"><i class="thin"></i>주기마다 한 선</span>
-  <span><i class="lim"></i>그 속도에서의 상한 (분산에서는 세로선)</span>
+  <span><i class="lim"></i>그 속도에서의 상한 (분포에서는 세로선)</span>
   <span><i class="sat"></i>상한에 잘린 구간 (겹침에서는 진할수록 많은 주기)</span>
   <span id="warn"></span>
   <span id="cursor"></span>
@@ -290,7 +290,7 @@ function overlay(j, cuts) {
   return { lines, med, medLim, lo, hi, satF, satCycles };
 }
 
-// ---- 분산 (히스토그램) ---------------------------------------------------
+// ---- 분포 (히스토그램) ---------------------------------------------------
 // latency 뷰어와 같은 모양. 표본 하나 = 기록 한 줄이고 x 축은 **부호를 버린
 // 크기**임 -- 미는 쪽과 버티는 쪽을 한 분포로 보려는 것. 부호가 궁금하면
 // 주기 겹침이나 전체 시간으로 봄.
@@ -408,6 +408,7 @@ function prep() {
   S.warn = "";
   $("binbox").classList.toggle("hidden", S.mode !== "hist");
   $("xbox").classList.toggle("hidden", S.mode !== "hist");
+  $("sharebox").classList.toggle("hidden", S.mode === "hist");
   $("tblbox").classList.toggle("hidden", S.mode !== "hist");
   if (S.mode === "hist") { prepHist(); return; }
   const all = S.mode === "cycle" ? findCycles($("ref").value) : [];
@@ -471,28 +472,31 @@ function prep() {
   });
 }
 
-// x 축은 기본이 분포 끝까지임. `상한까지` 로 늘리면 천장에서 얼마나 떨어져
-// 있는지가 눈에 보이지만, 상한이 120 이고 분포가 40 까지면 모양이 왼쪽 1/3 에
-// 뭉쳐서 안 보임 -- 여유는 표의 `최대/한도` 칸에 숫자로 있음.
+// x 축·y 축·구간 폭은 **열두 칸 모두 한 값으로 고정**함. 칸마다 다른 축으로는
+// 모양도 막대 높이도 비교가 안 됨. 그래서 `y 축 전부 공유` 는 이 보기에서 숨김.
+//
+// x 축 끝은 기본이 가장 큰 관절의 분포 끝임. `상한까지` 로 늘리면 천장에서 얼마나
+// 떨어져 있는지가 눈에 보이지만, 상한이 120 이고 분포가 40 까지면 모양이 왼쪽
+// 1/3 에 뭉쳐서 안 보임 -- 여유는 표의 `최대/한도` 칸에 숫자로 있음.
 function prepHist() {
   const toLimit = $("xaxis").value === "limit";
-  const byX = {};
+  let wide = 1;
   S.charts.forEach((ch) => {
     ch.cyc = null;
     ch.sp = spread(ch.joint);
-    let x = ch.sp.max || 1;
-    if (toLimit && Number.isFinite(ch.sp.lim)) x = Math.max(x, ch.sp.lim);
-    byX[ch.name] = Math.max(byX[ch.name] || 0, x);
+    wide = Math.max(wide, ch.sp.max || 0);
+    if (toLimit && Number.isFinite(ch.sp.lim)) wide = Math.max(wide, ch.sp.lim);
   });
-  let wholeX = 0;
-  Object.keys(byX).forEach((nm) => { wholeX = Math.max(wholeX, byX[nm]); });
 
   const sel = $("bin").value;
-  const byY = {};
+  const xmax = wide * 1.05;
+  const bw = +sel > 0 ? +sel : niceStep(xmax / 40);   // "자동" 과 빈 값 모두 자동
+  let tall = 0;
   S.charts.forEach((ch) => {
-    ch.xmax = (($("share").checked ? wholeX : byX[ch.name]) || 1) * 1.05;
-    ch.bw = +sel > 0 ? +sel : niceStep(ch.xmax / 40);   // "자동" 과 빈 값 모두 자동
-    ch.hist = histogram(ch.sp.vals, ch.bw, ch.xmax);
+    ch.xmax = xmax;
+    ch.bw = bw;
+    ch.hist = histogram(ch.sp.vals, bw, xmax);
+    tall = Math.max(tall, ch.hist.ymax);
     const d = ch.sp;
     const use = Number.isFinite(d.lim) && d.lim > 0 ? (d.max / d.lim) * 100 : NaN;
     ch.note = [
@@ -500,15 +504,10 @@ function prepHist() {
       Number.isFinite(use) ? `한도의 ${use.toFixed(0)}%` : "",
       d.hot ? `포화 ${d.hot}줄` : "",
     ].filter(Boolean).join(" · ");
-    byY[ch.name] = Math.max(byY[ch.name] || 0, ch.hist.ymax);
   });
-  let wholeY = 0;
-  Object.keys(byY).forEach((nm) => { wholeY = Math.max(wholeY, byY[nm]); });
-  S.charts.forEach((ch) => {
-    ch.hi = (($("share").checked ? wholeY : byY[ch.name]) || 1) * 1.1;
-  });
-  const bws = Array.from(new Set(S.charts.map((c) => c.bw))).sort((a, b) => a - b);
-  S.warn = `줄 ${S.n}개 · 구간 ${bws.join("/")} Nm · x 축은 |토크|`;
+  S.charts.forEach((ch) => { ch.hi = (tall || 1) * 1.1; });
+  S.warn = `줄 ${S.n}개 · 구간 ${bw} Nm · x 0~${xmax.toFixed(0)} Nm`
+    + ` · y 0~${(tall * 100).toFixed(1)}% 고정`;
   fillTable();
 }
 
