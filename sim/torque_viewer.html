@@ -17,8 +17,16 @@
   것인지 구분이 안 됨. 상한은 속도에 따라 움직임 -- 빨리 돌면 낮아짐
   (`sim/huphy_sim/actuator.py` 의 토크-속도 곡선).
 
+  배치: 한 행이 한 관절, 왼 열이 왼다리 오른 열이 오른다리. 같은 행은 y 축을
+  같이 써서 좌우 크기를 바로 비교함.
+
+  **주기 겹침**: 걸음 주기 경계를 `pos/<기준다리>/hip_pitch` 가 자기 평균을
+  올라서 지나는 점으로 잡음. 기록에 접지나 위상 열이 없어서 이것이 유일하게
+  남아 있는 주기 신호임. 한 주기 = 두 걸음 (그 다리가 한 번 앞뒤로 다 움직임).
+  제자리에 서 있으면 평균을 넘지 않아 경계가 안 잡힘 -- 그때는 시간축으로 떨어짐.
+
   `tools/policy_viewer.html` 을 쓰지 않는 이유: 그쪽은 목표/실측 추종을 재생하듯
-  보는 것이고, 여기는 토크 한 가지를 열두 칸에 늘어놓고 보는 것임.
+  보는 것이고, 여기는 토크 한 가지를 관절마다 늘어놓고 보는 것임.
 -->
 <style>
 :root {
@@ -38,16 +46,21 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg);
   font: 13px/1.4 system-ui, -apple-system, "Noto Sans KR", sans-serif; }
-header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
   padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
   position: sticky; top: 0; z-index: 2; }
 header h1 { font-size: 15px; margin: 0; font-weight: 600; }
 .meta { color: var(--muted); }
 button { font: inherit; color: var(--fg); background: var(--chip);
   border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+select, input[type=number] { font: inherit; color: var(--fg); background: var(--chip);
+  border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+input[type=number] { width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
 label.row { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 10px; padding: 12px 16px; }
+.charts { display: grid; gap: 10px; padding: 12px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.charts.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .charts.pairs { grid-template-columns: 1fr; } }
 .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 6px 8px 4px; }
 .chart .title { display: flex; justify-content: space-between; gap: 8px; font-size: 12px;
@@ -60,11 +73,13 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
   border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); }
 #drop.hover { border-color: var(--accent); color: var(--fg); }
 #legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px;
-  padding: 0 16px 8px; }
+  padding: 0 16px 8px; align-items: center; }
 #legend i { display: inline-block; width: 18px; height: 0; vertical-align: middle;
   border-top: 2px solid var(--accent); margin-right: 4px; }
+#legend i.thin { border-top-width: 1px; opacity: 0.35; }
 #legend i.lim { border-top: 2px dashed var(--limit); }
 #legend i.sat { height: 10px; border: 0; background: var(--sat); vertical-align: -2px; }
+#warn { color: var(--fg); }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -73,15 +88,42 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
   <h1>토크 뷰어</h1>
   <button id="open">파일 열기</button>
   <input id="file" type="file" accept=".json" class="hidden">
-  <label class="row" title="모든 칸의 y 축을 가장 큰 값에 맞춤. 끄면 칸마다 따로"><input type="checkbox" id="share"> y 축 공유</label>
-  <label class="row" title="상한선과 그 바깥을 가림"><input type="checkbox" id="showlim" checked> 상한</label>
+  <label class="row" title="주기 겹침은 걸음 주기마다 선 하나를 겹쳐 그림">보기
+    <select id="mode">
+      <option value="cycle">주기 겹침</option>
+      <option value="time">전체 시간</option>
+    </select>
+  </label>
+  <label class="row" title="보여 줄 다리">다리
+    <select id="side">
+      <option value="both">양쪽</option>
+      <option value="left">왼쪽</option>
+      <option value="right">오른쪽</option>
+    </select>
+  </label>
+  <span id="cycbox" class="row hidden" style="gap:6px">
+    <label class="row" title="주기 경계를 잡을 기준 다리">기준
+      <select id="ref">
+        <option value="left">왼다리</option>
+        <option value="right">오른다리</option>
+      </select>
+    </label>
+    <label class="row" title="겹쳐 그릴 주기 범위 (1부터)">주기
+      <input id="c0" type="number" min="1" step="1" value="1"> ~
+      <input id="c1" type="number" min="1" step="1" value="999">
+    </label>
+  </span>
+  <label class="row" title="모든 칸의 y 축을 가장 큰 값에 맞춤. 끄면 같은 관절 좌우끼리만 맞춤"><input type="checkbox" id="share"> y 축 전부 공유</label>
+  <label class="row" title="상한선을 가림"><input type="checkbox" id="showlim" checked> 상한</label>
   <span class="meta" id="meta">sim/rollout.py --log 이 남긴 JSON</span>
 </header>
 
 <div id="legend" class="hidden">
-  <span><i></i>토크</span>
+  <span><i></i>토크 (겹침에서는 중앙값)</span>
+  <span id="lg-each" class="hidden"><i class="thin"></i>주기마다 한 선</span>
   <span><i class="lim"></i>그 속도에서의 상한</span>
-  <span><i class="sat"></i>상한에 잘린 구간</span>
+  <span><i class="sat"></i>상한에 잘린 구간 (겹침에서는 진할수록 많은 주기)</span>
+  <span id="warn"></span>
   <span id="cursor"></span>
 </div>
 
@@ -91,9 +133,17 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
 <script>
 "use strict";
 const PAD = { l: 48, r: 6, t: 4, b: 20 };
-const S = { joints: [], t: null, n: 0, tau: {}, lim: {}, sat: {}, charts: [], at: -1 };
+const K = 120;              // 한 주기를 몇 점으로 다시 샘플할지 (위상 0~100%)
+const SIDES = ["left", "right"];
+const S = {
+  joints: [], names: [], n: 0, t: null,
+  tau: {}, lim: {}, sat: {}, pos: {},
+  charts: [], at: -1, mode: "time", cuts: null, period: 0, found: 0,
+};
 const $ = (id) => document.getElementById(id);
-const short = (j) => j.replace("right_leg/", "R ").replace("left_leg/", "L ");
+const sideOf = (j) => j.split("/")[0].replace(/_leg$/, "");
+const nameOf = (j) => j.split("/").slice(1).join("/");
+const tag = (j) => (sideOf(j) === "left" ? "L " : "R ") + nameOf(j);
 
 // ---- 읽기 ---------------------------------------------------------------
 // 파일 한 개 = {run, columns, rows}. rows 의 null 은 값이 없던 자리 -> NaN.
@@ -111,66 +161,141 @@ function load(text, name) {
   const n = rows.length;
   const take = (col) => {
     const k = cols.indexOf(col);
+    if (k < 0) return null;
     const out = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const v = k < 0 ? null : rows[i][k];
+      const v = rows[i][k];
       out[i] = v === null || v === undefined ? NaN : +v;
     }
     return out;
   };
+  const need = (col) => take(col) || new Float64Array(n).fill(NaN);
+
+  // 관절 이름은 열 순서대로 한 번씩만 -- 이것이 행 순서가 됨
+  const names = [];
+  joints.forEach((j) => { if (!names.includes(nameOf(j))) names.push(nameOf(j)); });
 
   Object.assign(S, {
-    joints, n, t: take("t"), at: -1,
-    tau: Object.fromEntries(joints.map((j) => [j, take("tau/" + j)])),
-    lim: Object.fromEntries(joints.map((j) => [j, take("tau_lim/" + j)])),
-    sat: Object.fromEntries(joints.map((j) => [j, take("tau_sat/" + j)])),
+    joints, names, n, t: need("t"), at: -1,
+    tau: Object.fromEntries(joints.map((j) => [j, need("tau/" + j)])),
+    lim: Object.fromEntries(joints.map((j) => [j, need("tau_lim/" + j)])),
+    sat: Object.fromEntries(joints.map((j) => [j, need("tau_sat/" + j)])),
+    // 주기 경계를 잡는 신호. 토크가 아니라 자세여서 따로 가져옴
+    pos: Object.fromEntries(SIDES.map((s) => [s, take(`pos/${s}_leg/hip_pitch`)])),
   });
 
   const dur = S.t[n - 1] - S.t[0];
   const run = doc.run || {};
   const where = run.sim ? "시뮬" : "실물 기록으로 보임 -- 토크 열의 뜻이 다를 수 있음";
-  $("meta").textContent =
-    `${name} · ${where} · 관절 ${joints.length}개 · ${n}줄 · ${dur.toFixed(1)} s`;
+  const cmd = ["vx", "vy", "wz"].filter((k) => run[k]).map((k) => `${k}=${run[k]}`).join(" ");
+  $("meta").textContent = [
+    name, where, run.policy || "", cmd,
+    `관절 ${joints.length}개`, `${n}줄`, `${dur.toFixed(1)} s`,
+  ].filter(Boolean).join(" · ");
   $("drop").classList.add("hidden");
   ["charts", "legend"].forEach((id) => $(id).classList.remove("hidden"));
   build();
 }
 
-// ---- 칸 만들기 -----------------------------------------------------------
-function stats(j) {
-  const tau = S.tau[j], sat = S.sat[j];
-  let peak = 0, hot = 0, seen = 0;
-  for (let i = 0; i < S.n; i++) {
-    if (Number.isFinite(tau[i])) { peak = Math.max(peak, Math.abs(tau[i])); seen++; }
-    if (sat[i] > 0) hot++;
+// ---- 주기 자르기 ---------------------------------------------------------
+// 기준 다리 hip_pitch 가 자기 평균을 **올라서** 지나는 점이 경계. 내려가는 쪽까지
+// 세면 한 걸음마다 끊겨서 좌우가 뒤섞임 -- 올라가는 쪽만 세면 한 주기 = 두 걸음.
+function findCycles(side) {
+  const p = S.pos[side];
+  if (!p) return [];
+  let sum = 0, seen = 0;
+  for (let i = 0; i < S.n; i++) if (Number.isFinite(p[i])) { sum += p[i]; seen++; }
+  if (!seen) return [];
+  const mean = sum / seen;
+  const cross = [];
+  for (let i = 1; i < S.n; i++) {
+    if (Number.isFinite(p[i - 1]) && Number.isFinite(p[i]) && p[i - 1] < mean && p[i] >= mean) {
+      cross.push(i);
+    }
   }
-  return { peak, hot, seen };
+  const out = [];
+  for (let i = 0; i + 1 < cross.length; i++) out.push([cross[i], cross[i + 1]]);
+  return out;
+}
+
+function sample(data, a, b, k) {
+  const x = a + k * (b - a);
+  const i = Math.min(S.n - 1, Math.floor(x)), f = x - i;
+  const v0 = data[i], v1 = data[Math.min(i + 1, S.n - 1)];
+  if (!Number.isFinite(v0)) return NaN;
+  if (!Number.isFinite(v1)) return v0;
+  return v0 + (v1 - v0) * f;
+}
+
+const mid = (xs) => (xs.length ? xs[xs.length >> 1] : NaN);
+
+// 주기마다 선 하나 + 중앙값/최소/최대 + 위상마다 포화한 주기 비율
+function overlay(j, cuts) {
+  const tau = S.tau[j], lim = S.lim[j], sat = S.sat[j];
+  const lines = [], lims = [], satF = new Float64Array(K);
+  let satCycles = 0;
+  for (const [a, b] of cuts) {
+    const L = new Float64Array(K), M = new Float64Array(K);
+    let hot = false;
+    for (let q = 0; q < K; q++) {
+      const k = q / (K - 1);
+      L[q] = sample(tau, a, b, k);
+      M[q] = sample(lim, a, b, k);
+      const idx = Math.min(S.n - 1, Math.round(a + k * (b - a)));
+      if (sat[idx] > 0) { satF[q] += 1; hot = true; }
+    }
+    if (hot) satCycles++;
+    lines.push(L); lims.push(M);
+  }
+  for (let q = 0; q < K; q++) satF[q] /= cuts.length || 1;
+  const med = new Float64Array(K), medLim = new Float64Array(K);
+  const lo = new Float64Array(K), hi = new Float64Array(K);
+  const asc = (x, y) => x - y;
+  for (let q = 0; q < K; q++) {
+    const vs = lines.map((L) => L[q]).filter((v) => Number.isFinite(v)).sort(asc);
+    med[q] = mid(vs); lo[q] = vs.length ? vs[0] : NaN; hi[q] = vs.length ? vs[vs.length - 1] : NaN;
+    medLim[q] = mid(lims.map((L) => L[q]).filter((v) => Number.isFinite(v)).sort(asc));
+  }
+  return { lines, med, medLim, lo, hi, satF, satCycles };
+}
+
+// ---- 칸 만들기 -----------------------------------------------------------
+function visibleJoints() {
+  const want = $("side").value;
+  const order = [];
+  S.names.forEach((nm) => SIDES.forEach((s) => {
+    if (want !== "both" && want !== s) return;
+    const full = `${s}_leg/${nm}`;
+    if (S.joints.includes(full)) order.push(full);
+  }));
+  // 열 이름이 left/right 꼴이 아니면 위에서 아무것도 못 고름 -- 그때는 그대로
+  return order.length ? order : S.joints.slice();
 }
 
 function build() {
   const root = $("charts");
   root.innerHTML = "";
   S.charts = [];
-  S.joints.forEach((j) => {
+  root.classList.toggle("pairs", $("side").value === "both");
+  visibleJoints().forEach((j) => {
     const box = document.createElement("div");
     box.className = "chart";
-    const st = stats(j);
-    const note = st.hot
-      ? `최대 ${st.peak.toFixed(1)} Nm · 포화 ${st.hot}줄`
-      : `최대 ${st.peak.toFixed(1)} Nm`;
-    box.innerHTML = `<div class="title"><b>${short(j)}</b><span>${note}</span></div>`;
+    box.innerHTML = `<div class="title"><b>${tag(j)}</b><span></span></div>`;
     const canvas = document.createElement("canvas");
     box.appendChild(canvas);
     root.appendChild(box);
-    const readout = box.querySelector("span");
-    S.charts.push({ joint: j, box, canvas, readout, note, hot: st.hot });
+    const ch = {
+      joint: j, name: nameOf(j), box, canvas,
+      readout: box.querySelector("span"), note: "", hi: 1, cyc: null,
+    };
+    S.charts.push(ch);
 
     canvas.addEventListener("mousemove", (e) => {
       const r = canvas.getBoundingClientRect();
       const w = r.width - PAD.l - PAD.r;
       const f = (e.clientX - r.left - PAD.l) / (w || 1);
-      const i = Math.round(f * (S.n - 1));
-      S.at = Math.min(S.n - 1, Math.max(0, i));
+      const last = (S.mode === "cycle" ? K : S.n) - 1;
+      S.at = Math.min(last, Math.max(0, Math.round(f * last)));
       render();
     });
     canvas.addEventListener("mouseleave", () => { S.at = -1; render(); });
@@ -178,42 +303,106 @@ function build() {
   render();
 }
 
-// ---- 그리기 ---------------------------------------------------------------
-function span() {
-  if (!$("share").checked) return null;
-  let hi = 0;
-  const withLim = $("showlim").checked;
-  for (const j of S.joints) {
-    const tau = S.tau[j], lim = S.lim[j];
-    for (let i = 0; i < S.n; i++) {
-      if (Number.isFinite(tau[i])) hi = Math.max(hi, Math.abs(tau[i]));
-      if (withLim && Number.isFinite(lim[i])) hi = Math.max(hi, Math.abs(lim[i]));
-    }
+// ---- 한 번 그릴 준비 -----------------------------------------------------
+function prep() {
+  S.mode = $("mode").value;
+  S.cuts = null;
+  S.warn = "";
+  const all = S.mode === "cycle" ? findCycles($("ref").value) : [];
+  S.found = all.length;
+  $("cycbox").classList.toggle("hidden", $("mode").value !== "cycle");
+  $("lg-each").classList.toggle("hidden", $("mode").value !== "cycle");
+
+  if ($("mode").value === "cycle" && all.length < 2) {
+    S.mode = "time";
+    S.warn = "주기를 못 찾음 (거의 제자리) -- 시간축으로 보임";
   }
-  return hi;
+  if (S.mode === "cycle") {
+    const c1 = $("c1");
+    if (+c1.value > all.length) c1.value = String(all.length);
+    c1.max = String(all.length);
+    $("c0").max = String(all.length);
+    const a = Math.max(1, Math.min(all.length, Math.round(+$("c0").value || 1)));
+    const b = Math.max(a, Math.min(all.length, Math.round(+c1.value || all.length)));
+    S.cuts = all.slice(a - 1, b);
+    const per = S.cuts.map(([x, y]) => S.t[y] - S.t[x]).sort((x, y) => x - y);
+    S.period = mid(per);
+    S.warn = `주기 ${all.length}개 중 ${a}~${b}번 · 한 주기 ${S.period.toFixed(2)} s (두 걸음)`;
+  }
+
+  // y 축: 같은 관절의 좌우를 한 묶음으로. 체크하면 전부 한 묶음
+  const withLim = $("showlim").checked;
+  const byName = {};
+  S.charts.forEach((ch) => {
+    ch.cyc = S.mode === "cycle" ? overlay(ch.joint, S.cuts) : null;
+    let hi = 0, peak = 0, hot = 0;
+    if (ch.cyc) {
+      for (let q = 0; q < K; q++) {
+        for (const L of ch.cyc.lines) if (Number.isFinite(L[q])) {
+          hi = Math.max(hi, Math.abs(L[q])); peak = Math.max(peak, Math.abs(L[q]));
+        }
+        if (withLim && Number.isFinite(ch.cyc.medLim[q])) hi = Math.max(hi, Math.abs(ch.cyc.medLim[q]));
+      }
+      hot = ch.cyc.satCycles;
+      ch.note = hot
+        ? `최대 ${peak.toFixed(1)} Nm · 포화 주기 ${hot}/${S.cuts.length}`
+        : `최대 ${peak.toFixed(1)} Nm`;
+    } else {
+      const tau = S.tau[ch.joint], lim = S.lim[ch.joint], sat = S.sat[ch.joint];
+      for (let i = 0; i < S.n; i++) {
+        if (Number.isFinite(tau[i])) { hi = Math.max(hi, Math.abs(tau[i])); peak = Math.max(peak, Math.abs(tau[i])); }
+        if (withLim && Number.isFinite(lim[i])) hi = Math.max(hi, Math.abs(lim[i]));
+        if (sat[i] > 0) hot++;
+      }
+      ch.note = hot
+        ? `최대 ${peak.toFixed(1)} Nm · 포화 ${hot}줄`
+        : `최대 ${peak.toFixed(1)} Nm`;
+    }
+    ch.hi0 = hi;
+    byName[ch.name] = Math.max(byName[ch.name] || 0, hi);
+  });
+  let whole = 0;
+  Object.keys(byName).forEach((nm) => { whole = Math.max(whole, byName[nm]); });
+  S.charts.forEach((ch) => {
+    const hi = $("share").checked ? whole : byName[ch.name];
+    ch.hi = hi > 0 ? hi * 1.1 : 1;
+  });
 }
 
+// ---- 그리기 ---------------------------------------------------------------
 function render() {
   if (!S.n) return;
+  prep();
   const css = getComputedStyle(document.documentElement);
   const C = (v) => css.getPropertyValue(v).trim();
-  const shared = span();
-  S.charts.forEach((ch) => draw(ch, C, shared));
+  S.charts.forEach((ch) => draw(ch, C));
 
   const at = S.at;
-  $("cursor").textContent = at < 0 ? "" : `t = ${(S.t[at] - S.t[0]).toFixed(2)} s`;
+  $("warn").textContent = S.warn;
+  $("cursor").textContent = at < 0 ? ""
+    : S.mode === "cycle" ? `위상 ${Math.round((at / (K - 1)) * 100)}%`
+    : `t = ${(S.t[at] - S.t[0]).toFixed(2)} s`;
+
   S.charts.forEach((ch) => {
     if (at < 0) { ch.readout.textContent = ch.note; ch.box.classList.remove("hot"); return; }
-    const tau = S.tau[ch.joint][at], lim = S.lim[ch.joint][at], sat = S.sat[ch.joint][at];
+    let tau, lim, sat, spread = "";
+    if (ch.cyc) {
+      tau = ch.cyc.med[at]; lim = ch.cyc.medLim[at]; sat = ch.cyc.satF[at];
+      const lo = ch.cyc.lo[at], hi = ch.cyc.hi[at];
+      if (Number.isFinite(lo) && Number.isFinite(hi)) spread = `${lo.toFixed(1)}~${hi.toFixed(1)}`;
+    } else {
+      tau = S.tau[ch.joint][at]; lim = S.lim[ch.joint][at]; sat = S.sat[ch.joint][at];
+    }
     const parts = [`${Number.isFinite(tau) ? tau.toFixed(1) : "-"} Nm`];
+    if (spread) parts.push(spread);
     if ($("showlim").checked && Number.isFinite(lim)) parts.push(`한도 ${Math.abs(lim).toFixed(1)}`);
-    if (sat > 0) parts.push(`포화 ${Math.round(sat * 100)}%`);
+    if (sat > 0) parts.push(ch.cyc ? `주기 ${Math.round(sat * 100)}% 가 포화` : `포화 ${Math.round(sat * 100)}%`);
     ch.readout.textContent = parts.join(" · ");
     ch.box.classList.toggle("hot", sat > 0);
   });
 }
 
-function draw(ch, C, shared) {
+function draw(ch, C) {
   const cv = ch.canvas, dpr = window.devicePixelRatio || 1;
   const W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
@@ -222,29 +411,24 @@ function draw(ch, C, shared) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
 
-  const tau = S.tau[ch.joint], lim = S.lim[ch.joint], sat = S.sat[ch.joint];
   const withLim = $("showlim").checked;
-  let hi = shared;
-  if (hi === null) {
-    hi = 0;
-    for (let i = 0; i < S.n; i++) {
-      if (Number.isFinite(tau[i])) hi = Math.max(hi, Math.abs(tau[i]));
-      if (withLim && Number.isFinite(lim[i])) hi = Math.max(hi, Math.abs(lim[i]));
-    }
-  }
-  hi = hi > 0 ? hi * 1.1 : 1;
-
+  const hi = ch.hi;
+  const N = ch.cyc ? K : S.n;
   const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
-  const X = (i) => PAD.l + (S.n < 2 ? 0 : (i / (S.n - 1)) * pw);
+  const X = (i) => PAD.l + (N < 2 ? 0 : (i / (N - 1)) * pw);
   const Y = (v) => PAD.t + ph / 2 - (v / hi) * (ph / 2);
 
   // 잘린 구간을 먼저 깔아 둠 -- 선 아래로 들어가야 선이 가려지지 않음
   g.fillStyle = C("--sat");
-  for (let i = 0; i < S.n; i++) {
-    if (!(sat[i] > 0)) continue;
-    const a = X(i === 0 ? 0 : i - 0.5), b = X(i === S.n - 1 ? i : i + 0.5);
+  const satAt = (i) => (ch.cyc ? ch.cyc.satF[i] : S.sat[ch.joint][i]);
+  for (let i = 0; i < N; i++) {
+    const f = satAt(i);
+    if (!(f > 0)) continue;
+    g.globalAlpha = ch.cyc ? Math.max(0.12, Math.min(1, f)) : 1;
+    const a = X(i === 0 ? 0 : i - 0.5), b = X(i === N - 1 ? i : i + 0.5);
     g.fillRect(a, PAD.t, Math.max(b - a, 1), ph);
   }
+  g.globalAlpha = 1;
 
   // 0 선과 y 눈금
   g.strokeStyle = C("--grid");
@@ -260,12 +444,20 @@ function draw(ch, C, shared) {
   g.fillText(`+${tick.toFixed(0)}`, PAD.l - 4, Y(tick) + 3);
   g.fillText(`-${tick.toFixed(0)}`, PAD.l - 4, Y(-tick) + 3);
   g.textAlign = "left";
-  g.fillText(`${(S.t[S.n - 1] - S.t[0]).toFixed(1)} s`, PAD.l, H - 6);
+  g.fillText(ch.cyc ? "위상 0~100%" : `${(S.t[S.n - 1] - S.t[0]).toFixed(1)} s`, PAD.l, H - 6);
 
-  if (withLim) line(g, lim, X, Y, C("--limit"), true);
-  line(g, tau, X, Y, C("--accent"), false);
+  if (ch.cyc) {
+    g.globalAlpha = Math.max(0.08, Math.min(0.35, 4 / ch.cyc.lines.length));
+    for (const L of ch.cyc.lines) line(g, L, N, X, Y, C("--accent"), false, 1);
+    g.globalAlpha = 1;
+    if (withLim) line(g, ch.cyc.medLim, N, X, Y, C("--limit"), true, 1);
+    line(g, ch.cyc.med, N, X, Y, C("--accent"), false, 2);
+  } else {
+    if (withLim) line(g, S.lim[ch.joint], N, X, Y, C("--limit"), true, 1);
+    line(g, S.tau[ch.joint], N, X, Y, C("--accent"), false, 1.5);
+  }
 
-  if (S.at >= 0) {
+  if (S.at >= 0 && S.at < N) {
     g.strokeStyle = C("--accent");
     g.globalAlpha = 0.45;
     g.beginPath();
@@ -275,13 +467,13 @@ function draw(ch, C, shared) {
   }
 }
 
-function line(g, data, X, Y, color, dash) {
+function line(g, data, N, X, Y, color, dash, width) {
   g.strokeStyle = color;
-  g.lineWidth = dash ? 1 : 1.5;
+  g.lineWidth = width;
   g.setLineDash(dash ? [4, 3] : []);
   g.beginPath();
   let down = true;
-  for (let i = 0; i < S.n; i++) {
+  for (let i = 0; i < N; i++) {
     const v = data[i];
     if (!Number.isFinite(v)) { down = true; continue; }   // 값이 없는 줄에서 끊음
     const x = X(i), y = Y(v);
@@ -304,7 +496,10 @@ function read(file) {
 
 $("open").onclick = () => $("file").click();
 $("file").onchange = (e) => { if (e.target.files[0]) read(e.target.files[0]); };
-["share", "showlim"].forEach((id) => { $(id).onchange = render; });
+$("side").onchange = () => { if (S.n) build(); };
+["mode", "ref", "c0", "c1", "share", "showlim"].forEach((id) => {
+  $(id).onchange = () => { S.at = -1; render(); };
+});
 window.addEventListener("resize", render);
 
 const drop = $("drop");
