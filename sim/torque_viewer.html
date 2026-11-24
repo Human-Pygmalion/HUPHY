@@ -25,6 +25,11 @@
   남아 있는 주기 신호임. 한 주기 = 두 걸음 (그 다리가 한 번 앞뒤로 다 움직임).
   제자리에 서 있으면 평균을 넘지 않아 경계가 안 잡힘 -- 그때는 시간축으로 떨어짐.
 
+  **분산**: `tools/latency_viewer.html` 과 같은 모양 -- 관절마다 모든 줄의 |토크|
+  히스토그램, p50/p95/p99/최대, 아래에 표. x 축은 **부호를 버린 크기**임 (미는
+  쪽과 버티는 쪽을 한 분포로 봄). 상한을 켜면 x 축이 상한까지 늘어나서 분포가
+  천장에서 얼마나 떨어져 있는지가 그대로 보임.
+
   `tools/policy_viewer.html` 을 쓰지 않는 이유: 그쪽은 목표/실측 추종을 재생하듯
   보는 것이고, 여기는 토크 한 가지를 관절마다 늘어놓고 보는 것임.
 -->
@@ -80,6 +85,15 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
 #legend i.lim { border-top: 2px dashed var(--limit); }
 #legend i.sat { height: 10px; border: 0; background: var(--sat); vertical-align: -2px; }
 #warn { color: var(--fg); }
+#tblbox { padding: 0 16px 20px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums;
+  font-size: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden; }
+th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--grid);
+  white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+td.bad { color: var(--limit); font-weight: 600; }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -92,6 +106,7 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
     <select id="mode">
       <option value="cycle">주기 겹침</option>
       <option value="time">전체 시간</option>
+      <option value="hist">분산</option>
     </select>
   </label>
   <label class="row" title="보여 줄 다리">다리
@@ -113,6 +128,21 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
       <input id="c1" type="number" min="1" step="1" value="999">
     </label>
   </span>
+  <label class="row hidden" id="xbox" title="분산 x 축을 어디까지 그릴지">x 축
+    <select id="xaxis">
+      <option value="peak" selected>분포</option>
+      <option value="limit">상한까지</option>
+    </select>
+  </label>
+  <label class="row hidden" id="binbox" title="히스토그램 한 칸의 폭">구간
+    <select id="bin">
+      <option value="auto" selected>자동</option>
+      <option value="1">1 Nm</option>
+      <option value="2">2 Nm</option>
+      <option value="5">5 Nm</option>
+      <option value="10">10 Nm</option>
+    </select>
+  </label>
   <label class="row" title="모든 칸의 y 축을 가장 큰 값에 맞춤. 끄면 같은 관절 좌우끼리만 맞춤"><input type="checkbox" id="share"> y 축 전부 공유</label>
   <label class="row" title="상한선을 가림"><input type="checkbox" id="showlim" checked> 상한</label>
   <span class="meta" id="meta">sim/rollout.py --log 이 남긴 JSON</span>
@@ -121,7 +151,7 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
 <div id="legend" class="hidden">
   <span><i></i>토크 (겹침에서는 중앙값)</span>
   <span id="lg-each" class="hidden"><i class="thin"></i>주기마다 한 선</span>
-  <span><i class="lim"></i>그 속도에서의 상한</span>
+  <span><i class="lim"></i>그 속도에서의 상한 (분산에서는 세로선)</span>
   <span><i class="sat"></i>상한에 잘린 구간 (겹침에서는 진할수록 많은 주기)</span>
   <span id="warn"></span>
   <span id="cursor"></span>
@@ -129,6 +159,7 @@ canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
 
 <div id="drop">JSON 파일을 여기로 끌어다 놓거나 <b>파일 열기</b>를 누르세요.</div>
 <section class="charts hidden" id="charts"></section>
+<div id="tblbox" class="hidden"><table id="tbl"></table></div>
 
 <script>
 "use strict";
@@ -138,7 +169,7 @@ const SIDES = ["left", "right"];
 const S = {
   joints: [], names: [], n: 0, t: null,
   tau: {}, lim: {}, sat: {}, pos: {},
-  charts: [], at: -1, mode: "time", cuts: null, period: 0, found: 0,
+  charts: [], at: -1, frac: -1, mode: "time", cuts: null, period: 0, found: 0,
 };
 const $ = (id) => document.getElementById(id);
 const sideOf = (j) => j.split("/")[0].replace(/_leg$/, "");
@@ -259,6 +290,70 @@ function overlay(j, cuts) {
   return { lines, med, medLim, lo, hi, satF, satCycles };
 }
 
+// ---- 분산 (히스토그램) ---------------------------------------------------
+// latency 뷰어와 같은 모양. 표본 하나 = 기록 한 줄이고 x 축은 **부호를 버린
+// 크기**임 -- 미는 쪽과 버티는 쪽을 한 분포로 보려는 것. 부호가 궁금하면
+// 주기 겹침이나 전체 시간으로 봄.
+function q(sorted, p) {
+  if (!sorted.length) return NaN;
+  const i = (sorted.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+}
+
+function spread(j) {
+  const tau = S.tau[j], lim = S.lim[j], sat = S.sat[j];
+  const vals = [];
+  let hot = 0, low = Infinity;
+  for (let i = 0; i < S.n; i++) {
+    if (Number.isFinite(tau[i])) vals.push(Math.abs(tau[i]));
+    if (Number.isFinite(lim[i])) low = Math.min(low, Math.abs(lim[i]));
+    if (sat[i] > 0) hot++;
+  }
+  vals.sort((a, b) => a - b);
+  return {
+    vals, hot, lim: Number.isFinite(low) ? low : NaN,
+    p50: q(vals, 0.5), p95: q(vals, 0.95), p99: q(vals, 0.99),
+    max: vals.length ? vals[vals.length - 1] : NaN,
+  };
+}
+
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = (raw || 1) / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+
+// y 는 비율 (그 구간 줄 수 / 전체 줄 수) -- 관절마다 줄 수가 달라도 높이가 비교됨
+function histogram(vals, bw, xmax) {
+  const nb = Math.max(1, Math.ceil(xmax / bw));
+  const c = new Float64Array(nb);
+  for (const v of vals) {
+    let i = Math.floor(v / bw);
+    if (i >= nb) i = nb - 1;
+    if (i >= 0) c[i]++;
+  }
+  const total = vals.length || 1;
+  let ymax = 0;
+  for (let i = 0; i < nb; i++) { c[i] /= total; ymax = Math.max(ymax, c[i]); }
+  return { c, nb, ymax, total: vals.length };
+}
+
+function fillTable() {
+  const head = ["관절", "줄", "p50", "p95", "p99", "최대", "한도", "최대/한도", "포화 줄"];
+  const body = S.charts.map((ch) => {
+    const d = ch.sp;
+    const use = Number.isFinite(d.lim) && d.lim > 0 ? (d.max / d.lim) * 100 : NaN;
+    const cells = [
+      `<td>${tag(ch.joint)}</td>`, `<td>${d.vals.length}</td>`,
+      ...[d.p50, d.p95, d.p99, d.max].map((v) => `<td>${Number.isFinite(v) ? v.toFixed(1) : "-"}</td>`),
+      `<td>${Number.isFinite(d.lim) ? d.lim.toFixed(1) : "-"}</td>`,
+      `<td class="${use >= 90 ? "bad" : ""}">${Number.isFinite(use) ? use.toFixed(0) + "%" : "-"}</td>`,
+      `<td class="${d.hot ? "bad" : ""}">${d.hot || ""}</td>`,
+    ];
+    return `<tr>${cells.join("")}</tr>`;
+  }).join("");
+  $("tbl").innerHTML = `<tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body}`;
+}
+
 // ---- 칸 만들기 -----------------------------------------------------------
 function visibleJoints() {
   const want = $("side").value;
@@ -293,12 +388,15 @@ function build() {
     canvas.addEventListener("mousemove", (e) => {
       const r = canvas.getBoundingClientRect();
       const w = r.width - PAD.l - PAD.r;
-      const f = (e.clientX - r.left - PAD.l) / (w || 1);
-      const last = (S.mode === "cycle" ? K : S.n) - 1;
-      S.at = Math.min(last, Math.max(0, Math.round(f * last)));
+      const f = Math.min(1, Math.max(0, (e.clientX - r.left - PAD.l) / (w || 1)));
+      if (S.mode === "hist") { S.frac = f; S.at = 0; }
+      else {
+        const last = (S.mode === "cycle" ? K : S.n) - 1;
+        S.at = Math.min(last, Math.max(0, Math.round(f * last)));
+      }
       render();
     });
-    canvas.addEventListener("mouseleave", () => { S.at = -1; render(); });
+    canvas.addEventListener("mouseleave", () => { S.at = -1; S.frac = -1; render(); });
   });
   render();
 }
@@ -308,6 +406,10 @@ function prep() {
   S.mode = $("mode").value;
   S.cuts = null;
   S.warn = "";
+  $("binbox").classList.toggle("hidden", S.mode !== "hist");
+  $("xbox").classList.toggle("hidden", S.mode !== "hist");
+  $("tblbox").classList.toggle("hidden", S.mode !== "hist");
+  if (S.mode === "hist") { prepHist(); return; }
   const all = S.mode === "cycle" ? findCycles($("ref").value) : [];
   S.found = all.length;
   $("cycbox").classList.toggle("hidden", $("mode").value !== "cycle");
@@ -369,6 +471,47 @@ function prep() {
   });
 }
 
+// x 축은 기본이 분포 끝까지임. `상한까지` 로 늘리면 천장에서 얼마나 떨어져
+// 있는지가 눈에 보이지만, 상한이 120 이고 분포가 40 까지면 모양이 왼쪽 1/3 에
+// 뭉쳐서 안 보임 -- 여유는 표의 `최대/한도` 칸에 숫자로 있음.
+function prepHist() {
+  const toLimit = $("xaxis").value === "limit";
+  const byX = {};
+  S.charts.forEach((ch) => {
+    ch.cyc = null;
+    ch.sp = spread(ch.joint);
+    let x = ch.sp.max || 1;
+    if (toLimit && Number.isFinite(ch.sp.lim)) x = Math.max(x, ch.sp.lim);
+    byX[ch.name] = Math.max(byX[ch.name] || 0, x);
+  });
+  let wholeX = 0;
+  Object.keys(byX).forEach((nm) => { wholeX = Math.max(wholeX, byX[nm]); });
+
+  const sel = $("bin").value;
+  const byY = {};
+  S.charts.forEach((ch) => {
+    ch.xmax = (($("share").checked ? wholeX : byX[ch.name]) || 1) * 1.05;
+    ch.bw = +sel > 0 ? +sel : niceStep(ch.xmax / 40);   // "자동" 과 빈 값 모두 자동
+    ch.hist = histogram(ch.sp.vals, ch.bw, ch.xmax);
+    const d = ch.sp;
+    const use = Number.isFinite(d.lim) && d.lim > 0 ? (d.max / d.lim) * 100 : NaN;
+    ch.note = [
+      `p50 ${d.p50.toFixed(1)}`, `p95 ${d.p95.toFixed(1)}`, `최대 ${d.max.toFixed(1)} Nm`,
+      Number.isFinite(use) ? `한도의 ${use.toFixed(0)}%` : "",
+      d.hot ? `포화 ${d.hot}줄` : "",
+    ].filter(Boolean).join(" · ");
+    byY[ch.name] = Math.max(byY[ch.name] || 0, ch.hist.ymax);
+  });
+  let wholeY = 0;
+  Object.keys(byY).forEach((nm) => { wholeY = Math.max(wholeY, byY[nm]); });
+  S.charts.forEach((ch) => {
+    ch.hi = (($("share").checked ? wholeY : byY[ch.name]) || 1) * 1.1;
+  });
+  const bws = Array.from(new Set(S.charts.map((c) => c.bw))).sort((a, b) => a - b);
+  S.warn = `줄 ${S.n}개 · 구간 ${bws.join("/")} Nm · x 축은 |토크|`;
+  fillTable();
+}
+
 // ---- 그리기 ---------------------------------------------------------------
 function render() {
   if (!S.n) return;
@@ -380,8 +523,21 @@ function render() {
   const at = S.at;
   $("warn").textContent = S.warn;
   $("cursor").textContent = at < 0 ? ""
+    : S.mode === "hist" ? ""
     : S.mode === "cycle" ? `위상 ${Math.round((at / (K - 1)) * 100)}%`
     : `t = ${(S.t[at] - S.t[0]).toFixed(2)} s`;
+
+  if (S.mode === "hist") {
+    S.charts.forEach((ch) => {
+      ch.box.classList.toggle("hot", ch.sp.hot > 0);
+      if (S.frac < 0) { ch.readout.textContent = ch.note; return; }
+      const i = Math.min(ch.hist.nb - 1, Math.floor(S.frac * ch.hist.nb));
+      const a = i * ch.bw, b = a + ch.bw;
+      ch.readout.textContent =
+        `${a.toFixed(1)}~${b.toFixed(1)} Nm · ${(ch.hist.c[i] * 100).toFixed(1)}%`;
+    });
+    return;
+  }
 
   S.charts.forEach((ch) => {
     if (at < 0) { ch.readout.textContent = ch.note; ch.box.classList.remove("hot"); return; }
@@ -412,6 +568,7 @@ function draw(ch, C) {
   g.clearRect(0, 0, W, H);
 
   const withLim = $("showlim").checked;
+  if (S.mode === "hist") { drawHist(ch, g, C, W, H, withLim); return; }
   const hi = ch.hi;
   const N = ch.cyc ? K : S.n;
   const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
@@ -467,6 +624,63 @@ function draw(ch, C) {
   }
 }
 
+function drawHist(ch, g, C, W, H, withLim) {
+  const h = ch.hist, xmax = ch.xmax, ymax = ch.hi;
+  const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
+  const X = (v) => PAD.l + (v / xmax) * pw;
+  const Y = (v) => PAD.t + ph - (v / ymax) * ph;
+
+  // 바닥선과 y 눈금 (비율)
+  g.strokeStyle = C("--grid");
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(PAD.l, Y(0) + 0.5); g.lineTo(W - PAD.r, Y(0) + 0.5);
+  g.stroke();
+  g.fillStyle = C("--muted");
+  g.font = "10px system-ui, sans-serif";
+  g.textAlign = "right";
+  g.fillText("0", PAD.l - 4, Y(0) + 3);
+  g.fillText(`${((ymax / 1.1) * 100).toFixed(0)}%`, PAD.l - 4, Y(ymax / 1.1) + 3);
+
+  // 막대
+  g.fillStyle = C("--accent");
+  const bw = Math.max(1, (ch.bw / xmax) * pw - (pw / h.nb > 4 ? 1 : 0));
+  for (let i = 0; i < h.nb; i++) {
+    if (!(h.c[i] > 0)) continue;
+    g.fillRect(X(i * ch.bw), Y(h.c[i]), bw, Y(0) - Y(h.c[i]));
+  }
+
+  // 상한 세로선 -- 분포가 천장에서 얼마나 떨어져 있는지
+  if (withLim && Number.isFinite(ch.sp.lim) && ch.sp.lim <= xmax) {
+    g.strokeStyle = C("--limit");
+    g.setLineDash([4, 3]);
+    g.beginPath();
+    g.moveTo(X(ch.sp.lim) + 0.5, PAD.t); g.lineTo(X(ch.sp.lim) + 0.5, Y(0));
+    g.stroke();
+    g.setLineDash([]);
+  }
+
+  // x 눈금: 0, 가운데, 끝
+  g.textAlign = "left";
+  g.fillStyle = C("--muted");
+  g.fillText("0", PAD.l, H - 6);
+  g.textAlign = "center";
+  g.fillText(`${(xmax / 2).toFixed(0)}`, X(xmax / 2), H - 6);
+  g.textAlign = "right";
+  g.fillText(`${xmax.toFixed(0)} Nm`, W - PAD.r, H - 6);
+
+  if (S.frac >= 0) {
+    const i = Math.min(h.nb - 1, Math.floor(S.frac * h.nb));
+    g.strokeStyle = C("--accent");
+    g.globalAlpha = 0.45;
+    g.beginPath();
+    g.moveTo(X(i * ch.bw + ch.bw / 2) + 0.5, PAD.t);
+    g.lineTo(X(i * ch.bw + ch.bw / 2) + 0.5, Y(0));
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+}
+
 function line(g, data, N, X, Y, color, dash, width) {
   g.strokeStyle = color;
   g.lineWidth = width;
@@ -497,8 +711,8 @@ function read(file) {
 $("open").onclick = () => $("file").click();
 $("file").onchange = (e) => { if (e.target.files[0]) read(e.target.files[0]); };
 $("side").onchange = () => { if (S.n) build(); };
-["mode", "ref", "c0", "c1", "share", "showlim"].forEach((id) => {
-  $(id).onchange = () => { S.at = -1; render(); };
+["mode", "ref", "c0", "c1", "bin", "xaxis", "share", "showlim"].forEach((id) => {
+  $(id).onchange = () => { S.at = -1; S.frac = -1; render(); };
 });
 window.addEventListener("resize", render);
 
