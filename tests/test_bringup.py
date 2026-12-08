@@ -182,7 +182,7 @@ class TestBuildLeg:
         left = bringup.build_leg(robot, robot.limb("left_leg"))
 
         r = right.kinematics.solve_ik(5.0, 2.0)
-        l = left.kinematics.solve_ik(5.0, -2.0)
+        l = left.kinematics.solve_ik(5.0, 2.0)     # 학습 MJCF 규약: 같은 관절값 = 거울상
         assert l[0] == pytest.approx(-r[0])
         assert l[1] == pytest.approx(-r[1])
 
