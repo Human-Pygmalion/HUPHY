@@ -1,15 +1,15 @@
 {
   "schema_version": 2,
   "limb": "right_leg",
-  "note": "오른다리 실측값. **1.0 하드웨어용이고 아직 아무것도 재기 전임.** 0.5 의 값을 옮겨 쓸 수 없음 -- sign/offset_deg/limits_deg 는 전부 조립 결과라 모터를 갈면 무효임. limits_deg 가 null 인 것은 '제한 없음' 이 아니라 '아직 안 잼' 이라는 뜻이고, 그 상태에서는 Motor.is_configured 가 False 라 제어 진입이 막힘. zero_reference 는 commission zero 가, limits_deg 와 offset_deg 는 commission sweep 이 적음.",
+  "note": "",
   "motors": {
     "hip_pitch": {
       "sign": 1.0,
       "offset_deg": 0.0,
       "zero_reference": "0",
       "limits_deg": [
-        -112.75,
-        17.75
+        -120.0,
+        25.0
       ]
     },
     "hip_roll": {
@@ -17,8 +17,8 @@
       "offset_deg": 0.0,
       "zero_reference": "0",
       "limits_deg": [
-        -19.5,
-        79.5
+        -25.0,
+        85.0
       ]
     },
     "hip_yaw": {
@@ -26,8 +26,8 @@
       "offset_deg": 0.0,
       "zero_reference": "0",
       "limits_deg": [
-        -40.5,
-        40.5
+        -45.0,
+        45.0
       ]
     },
     "knee": {
@@ -35,8 +35,8 @@
       "offset_deg": 0.0,
       "zero_reference": "0",
       "limits_deg": [
-        6.0,
-        114.0
+        0.0,
+        120.0
       ]
     },
     "ankle_a": {
@@ -44,8 +44,8 @@
       "offset_deg": 0.0,
       "zero_reference": "0",
       "limits_deg": [
-        -61.88,
-        61.88
+        -68.75,
+        68.75
       ]
     },
     "ankle_b": {
@@ -53,8 +53,8 @@
       "offset_deg": 0.0,
       "zero_reference": "0",
       "limits_deg": [
-        -61.88,
-        61.88
+        -68.75,
+        68.75
       ]
     }
   }
