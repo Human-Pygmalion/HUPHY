@@ -259,15 +259,15 @@ class TestAnkle:
 
         무엇을 보냈는지가 아니라 무엇이 실행됐는지를 내야 로그를 믿을 수 있음.
         """
-        leg.build_commands({"ankle_pitch": 10.0, "ankle_roll": 5.0})
+        leg.build_commands({"ankle_pitch": 20.0, "ankle_roll": 0.0})
         sent = leg.last_sent
         assert "ankle_pitch" in sent
-        assert sent["ankle_pitch"] != pytest.approx(10.0)      # a2 가 한계에 걸림
+        assert sent["ankle_pitch"] != pytest.approx(20.0)      # a2 가 한계에 걸림
         assert leg.counters.clips["limit"] >= 1
 
     def test_ankle_pose_uses_fk(self, leg):
-        FakeBus.position[11] = 3.866
-        FakeBus.position[12] = -15.220
+        FakeBus.position[11] = 11.905   # CAD 기하 IK(10, 5)
+        FakeBus.position[12] = -4.699
         leg.refresh()
         pose = leg.ankle_pose()
         assert pose[0] == pytest.approx(10.0, abs=0.05)
@@ -275,8 +275,8 @@ class TestAnkle:
 
     def test_ankle_pose_is_in_the_observation(self, leg):
         """모델이 관절각을 입력으로 받으므로 관찰에 같이 냄."""
-        FakeBus.position[11] = 3.866
-        FakeBus.position[12] = -15.220
+        FakeBus.position[11] = 11.905   # CAD 기하 IK(10, 5)
+        FakeBus.position[12] = -4.699
         leg.refresh()
         observation = leg.get_observation()
         assert observation["ankle_pitch.pos"] == pytest.approx(10.0, abs=0.05)
@@ -305,8 +305,8 @@ class TestAnkle:
 
     def test_a_failed_fk_keeps_the_last_known_pose(self, leg):
         """모터각이 응답 없을 때 직전 상태를 그대로 두는 것과 같음."""
-        FakeBus.position[11] = 3.866
-        FakeBus.position[12] = -15.220
+        FakeBus.position[11] = 11.905   # CAD 기하 IK(10, 5)
+        FakeBus.position[12] = -4.699
         leg.refresh()
         good = leg.get_observation()["ankle_pitch.pos"]
 
@@ -513,8 +513,9 @@ class TestMirroredLeg:
         right = build()
         left = build(kinematics=AnkleKinematics(AnkleGeometry().mirrored()))
 
+        # 학습 MJCF 규약: 같은 관절값이 거울상 자세임 (롤 축이 다리마다 반대)
         r = right.build_commands({"ankle_pitch": 5.0, "ankle_roll": 2.0})
-        l = left.build_commands({"ankle_pitch": 5.0, "ankle_roll": -2.0})
+        l = left.build_commands({"ankle_pitch": 5.0, "ankle_roll": 2.0})
         assert l[11].position_deg == pytest.approx(-r[11].position_deg)
         assert l[12].position_deg == pytest.approx(-r[12].position_deg)
 
@@ -688,8 +689,8 @@ class TestAnkleVelocity:
     def test_it_matches_the_jacobian(self, leg):
         import numpy as np
 
-        FakeBus.position[11] = 3.866
-        FakeBus.position[12] = -15.220
+        FakeBus.position[11] = 11.905   # CAD 기하 IK(10, 5)
+        FakeBus.position[12] = -4.699
         leg.refresh()
         pose = leg.ankle_pose()
         jac = leg.kinematics.jacobian(pose[0], pose[1])

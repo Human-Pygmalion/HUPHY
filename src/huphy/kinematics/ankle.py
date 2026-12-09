@@ -8,8 +8,8 @@
 발목은 모터 하나가 관절 하나를 돌리는 구조가 아님. **모터 두 개가 로드 두 개로
 발판 하나를 밀고 당김.**
 
-    a1 ↑  a2 ↑     ->  발끝이 내려감 (pitch)
-    a1 ↑  a2 ↓     ->  발이 옆으로 기움 (roll)
+    a1 ↑  a2 ↓     ->  발목이 앞뒤로 굽음 (pitch)
+    a1 ↑  a2 ↑     ->  발이 옆으로 기움 (roll)
 
 그래서 "pitch 를 10도" 라는 명령이 모터 각도 두 개로 풀려야 하고, 반대로 모터 각도
 두 개를 읽으면 지금 pitch/roll 이 얼마인지 계산해야 함.
@@ -36,17 +36,30 @@
 
 ## 기하값의 출처
 
-아래 좌표는 **실물 발목 하나를 실측한 값**임. 어느 쪽 다리인지 확인되지 않았고,
-반대쪽은 좌우 대칭을 가정한 거울상임 — 실측이 아님 (이슈 #13).
+아래 좌표는 **CAD(Fusion `Ankle2Feet`) 에서 온 오른다리 값**임. 실물은 CAD 대로
+만들었음. `mjcf_loop.py` 의 `RIGHT` (학습 MJCF, RViz URDF 와 0 차이) 를 그대로
+옮긴 것이라 두 파일이 같은 링키지를 풂 (`tests/test_ankle.py::TestMatchesMjcfLoop`).
 
-단위는 mm, 원점은 다리 상단 기준임.
+    크랭크 A   반지름 65.04 mm, 축이 발목 중심 위 300 mm, 로드 289 mm
+    크랭크 B   반지름 61.94 mm, 축이 발목 중심 위 200 mm, 로드 195 mm
+
+예전 값(크랭크 40 mm 하나, 축 138/80 mm)은 다른 설계였음 (이슈 #13).
+
+단위는 mm. 좌표계는 정강이 프레임을 옮긴 것임: x = 오른쪽(MJCF -y), y = 앞(MJCF x),
+z = 위. 원점은 정강이 body 원점.
+
+## 각도 규약
+
+`pitch`, `roll` 은 **학습 MJCF 의 `ankle_pitch`, `ankle_roll` 관절값과 같음** (양다리).
+`a1`, `a2` 는 크랭크 A, B 의 **보정 후 모터각**이고 MJCF `crank_A`, `crank_B` 관절값과
+같음 -- 정책이 내는 크랭크 목표가 그대로 모터로 가는 것과 같은 규약임.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Tuple
+from typing import NamedTuple, Tuple
 
 import numpy as np
 
@@ -68,8 +81,7 @@ MAX_JACOBIAN_CONDITION = 50.0
 조건수가 크면 **자세 측정 오차가 토크로 증폭됨.** 엔코더 잡음 수준과 모터 토크
 한계를 보고 정할 값이고, 50 은 잰 값이 아니라 출발점임.
 
-지금 기하에서는 도달 범위 안 최대가 12 정도라 걸리지 않음 -- 그보다 먼저 로드 해가
-없어짐. 기하가 바뀌면 그때 의미가 생김.
+CAD 기하에서는 `AnkleEnvelope` 안 최대가 1.5 정도라 걸리지 않음.
 """
 
 
@@ -83,72 +95,87 @@ class AnkleUnreachableError(ValueError):
 
 @dataclass(frozen=True)
 class AnkleGeometry:
-    """실측 좌표. 코드가 아니라 데이터임.
+    """CAD 좌표 (오른다리, mm). 코드가 아니라 데이터임.
 
-    `A1`, `A2`   모터 회전축의 위치
+    `a1`, `a2`   크랭크 A, B 회전축 위의 점 (크랭크 body 원점)
+    `b1`, `b2`   로드의 크랭크 쪽 끝 (모터각 0 에서)
     `origin`     발목 관절의 회전 중심
-    `C1`, `C2`   로드가 발판에 붙는 지점 (중립 자세에서)
-    `crank_r`    모터 디스크 반지름
-    `crank_t`    디스크가 축에서 x 방향으로 떨어진 거리
+    `c1`, `c2`   로드가 발판에 붙는 지점 (중립 자세에서)
 
-    모터 회전축은 x 축이고 디스크는 y-z 평면에 놓임.
+    모터 회전축은 x 축임. 크랭크 반지름은 `b - a` 의 y-z 성분 크기이고, 모터각 0 의
+    크랭크 방향도 거기서 나옴 (A 는 수평에서 19.0°, B 는 14.2° 아래, 뒤쪽).
+
+    MJCF 에서 옮긴 방법 (`mjcf_loop.RIGHT`, m -> mm, (x, y, z) -> (-y, x, z)):
+    `a = crank_pos`, `b = crank_pos + rod_pos`, `origin = ankle_pos`,
+    `c = ankle_pos + ball`.
     """
 
-    a1: Tuple[float, float, float] = (-26.10, 74.00, -255.00)
-    a2: Tuple[float, float, float] = (-80.90, 74.00, -313.00)
-    origin: Tuple[float, float, float] = (-53.50, 74.00, -393.00)
-    c1: Tuple[float, float, float] = (-8.10, 111.343, -398.00)
-    c2: Tuple[float, float, float] = (-98.90, 111.343, -398.00)
-
-    crank_r: float = 40.0
-    crank_t: float = 18.0
-
-    offset_sign_1: float = 1.0
-    offset_sign_2: float = -1.0
-    """디스크가 축의 어느 쪽에 붙어 있는지."""
+    a1: Tuple[float, float, float] = (1.718, -29.945, -190.034)
+    a2: Tuple[float, float, float] = (-1.717, -30.055, -290.034)
+    b1: Tuple[float, float, float] = (-41.000, -91.439, -211.219)
+    b2: Tuple[float, float, float] = (41.000, -90.094, -305.254)
+    origin: Tuple[float, float, float] = (0.0, -30.0, -490.0)
+    c1: Tuple[float, float, float] = (-43.6, -80.5, -500.0)
+    c2: Tuple[float, float, float] = (43.6, -80.5, -500.0)
 
     rotation_sign_1: float = 1.0
     rotation_sign_2: float = -1.0
-    """모터 회전 방향. 두 모터가 마주 보게 달려 있어 부호가 반대임."""
+    """모터 회전 방향. MJCF 크랭크 축 부호의 반대임 (A `-y`, B `+y`)."""
+
+    roll_sign: float = -1.0
+    """`roll` 이 +y 축 회전의 어느 방향인지. MJCF 오른다리 `ankle_roll` 축이 `-x`
+    (여기 -y) 라 -1 임. 왼다리는 +1."""
 
     def mirrored(self) -> "AnkleGeometry":
-        """x 를 뒤집은 거울상. **실측이 아니라 좌우 대칭 가정임** (이슈 #13).
+        """x 를 뒤집은 거울상 = 왼다리. MJCF 의 왼다리도 오른다리를 이렇게 뒤집은
+        것임 (`mjcf_loop.LEFT`). 가정이 아니라 CAD 값임.
 
-        좌표만 뒤집으면 안 됨. `crank_t` 는 x 방향 오프셋이라 부호가 같이 뒤집혀야
-        하고, 모터 회전축이 x 축이므로 yz 평면 반사에서 회전 방향도 뒤집힘.
+        좌표만 뒤집으면 안 됨. 모터 회전축이 x 축이므로 yz 평면 반사에서 회전
+        방향이 뒤집히고, MJCF 왼다리 `ankle_roll` 축도 반대라 `roll_sign` 도 뒤집힘.
 
-        제대로 뒤집으면 다음이 성립함.
+        제대로 뒤집으면 다음이 성립함 (MJCF 와 같은 관계).
 
-            거울상.solve_ik(pitch, -roll) == -원본.solve_ik(pitch, roll)
-
-        좌표만 뒤집으면 이 관계가 근사로만 맞아 좌우 다리가 미묘하게 다르게 움직임.
+            거울상.solve_ik(pitch, roll) == -원본.solve_ik(pitch, roll)
         """
         flip = lambda p: (-p[0], p[1], p[2])  # noqa: E731
         return AnkleGeometry(
             a1=flip(self.a1),
             a2=flip(self.a2),
+            b1=flip(self.b1),
+            b2=flip(self.b2),
             origin=flip(self.origin),
             c1=flip(self.c1),
             c2=flip(self.c2),
-            crank_r=self.crank_r,
-            crank_t=self.crank_t,
-            offset_sign_1=-self.offset_sign_1,
-            offset_sign_2=-self.offset_sign_2,
             rotation_sign_1=-self.rotation_sign_1,
             rotation_sign_2=-self.rotation_sign_2,
+            roll_sign=-self.roll_sign,
         )
+
+
+class _Crank(NamedTuple):
+    """크랭크 하나를 계산에 쓰는 꼴로 푼 것. `AnkleGeometry` 에서 만듦."""
+
+    dx: float       # 로드 끝이 축에서 x 로 떨어진 거리 (mm)
+    r: float        # 반지름 (mm)
+    phase: float    # 모터각 0 의 크랭크 방향, y-z 평면에서 y 축 기준 (rad)
+    sign: float     # 모터 회전 방향
+
+    @classmethod
+    def of(cls, axis: Vec3, b: Tuple[float, float, float], sign: float) -> "_Crank":
+        d = np.asarray(b, dtype=float) - axis
+        return cls(float(d[0]), math.hypot(d[1], d[2]), math.atan2(d[2], d[1]), sign)
 
 
 @dataclass(frozen=True)
 class AnkleEnvelope:
     """소프트웨어 시험 범위. 링키지가 닿는 범위와는 별개임.
 
-    링키지는 더 넓게 움직일 수 있지만, 브링업 단계에서는 좁게 잡아 둠. 넓히려면
-    이 값을 올림.
+    학습 MJCF 의 관절 범위(pitch -50 ~ +30°, roll ±20°) 안쪽으로 잡아 둠. 롤 ±20° 는
+    CAD 한계임 -- 예전 ±25° 는 틀린 기하에서 실제 롤 34 ~ 39° 까지 보냈음.
     """
 
-    roll_deg: Tuple[float, float] = (-25.0, 25.0)
-    pitch_deg: Tuple[float, float] = (-40.0, 40.0)
+    roll_deg: Tuple[float, float] = (-20.0, 20.0)
+    pitch_deg: Tuple[float, float] = (-40.0, 30.0)
 
     def check(self, pitch_deg: float, roll_deg: float) -> None:
         if not self.roll_deg[0] <= roll_deg <= self.roll_deg[1]:
@@ -214,10 +241,12 @@ class AnkleKinematics:
         self._A1 = np.array(g.a1, dtype=float)
         self._A2 = np.array(g.a2, dtype=float)
         self._O = np.array(g.origin, dtype=float)
+        self._K1 = _Crank.of(self._A1, g.b1, g.rotation_sign_1)
+        self._K2 = _Crank.of(self._A2, g.b2, g.rotation_sign_2)
 
         # 중립 자세(모터각 0)에서의 로드 끝점. 여기서 로드 길이가 나옴.
-        b1 = self._crank_point(self._A1, 0.0, g.offset_sign_1, g.rotation_sign_1)
-        b2 = self._crank_point(self._A2, 0.0, g.offset_sign_2, g.rotation_sign_2)
+        b1 = self._crank_point(self._A1, 0.0, self._K1)
+        b2 = self._crank_point(self._A2, 0.0, self._K2)
         self._L1 = float(np.linalg.norm(b1 - np.array(g.c1, dtype=float)))
         self._L2 = float(np.linalg.norm(b2 - np.array(g.c2, dtype=float)))
 
@@ -233,16 +262,19 @@ class AnkleKinematics:
         """로드 길이 (mm). 기하값에서 계산된 것이라 바뀌지 않음."""
         return self._L1, self._L2
 
-    def _crank_point(
-        self, axis: Vec3, angle_rad: float, offset_sign: float, rotation_sign: float
-    ) -> Vec3:
-        """모터각에 대응하는 디스크 위 점. 로드의 모터 쪽 끝임."""
-        g = self.geometry
-        a = rotation_sign * angle_rad
+    @property
+    def crank_radii(self) -> Tuple[float, float]:
+        """크랭크 반지름 (mm). A 와 B 가 다름."""
+        return self._K1.r, self._K2.r
+
+    @staticmethod
+    def _crank_point(axis: Vec3, angle_rad: float, k: "_Crank") -> Vec3:
+        """모터각에 대응하는 크랭크 위 점. 로드의 모터 쪽 끝임."""
+        a = k.sign * angle_rad + k.phase
         return np.array([
-            axis[0] + offset_sign * g.crank_t,
-            axis[1] + g.crank_r * math.cos(a),
-            axis[2] + g.crank_r * math.sin(a),
+            axis[0] + k.dx,
+            axis[1] + k.r * math.cos(a),
+            axis[2] + k.r * math.sin(a),
         ])
 
     def _foot_points(self, pitch_rad: float, roll_rad: float) -> Tuple[Vec3, Vec3]:
@@ -250,16 +282,18 @@ class AnkleKinematics:
 
         roll 을 먼저 걸고 pitch 를 나중에 검. 순서가 바뀌면 다른 자세가 나옴.
         """
-        after_roll_1 = self._O + _rot_roll(roll_rad) @ self._C1_local
-        after_roll_2 = self._O + _rot_roll(roll_rad) @ self._C2_local
+        r = _rot_roll(self.geometry.roll_sign * roll_rad)
+        after_roll_1 = self._O + r @ self._C1_local
+        after_roll_2 = self._O + r @ self._C2_local
         p = _rot_pitch(pitch_rad)
         return (
             self._O + p @ (after_roll_1 - self._O),
             self._O + p @ (after_roll_2 - self._O),
         )
 
+    @staticmethod
     def _solve_motor_angle(
-        self, delta: Vec3, rod_len: float, offset_sign: float, rotation_sign: float
+        delta: Vec3, rod_len: float, k: "_Crank"
     ) -> Tuple[float, bool]:
         """로드 끝점까지의 거리가 `rod_len` 이 되는 모터각을 찾음.
 
@@ -268,17 +302,16 @@ class AnkleKinematics:
 
         반환: (모터각 rad, 해가 존재하는지)
         """
-        g = self.geometry
-        a_trig = 2.0 * g.crank_r * delta[1]
-        b_trig = 2.0 * g.crank_r * delta[2]
-        d_sq = (delta[0] - offset_sign * g.crank_t) ** 2 + delta[1] ** 2 + delta[2] ** 2
-        k = d_sq + g.crank_r ** 2 - rod_len ** 2
+        a_trig = 2.0 * k.r * delta[1]
+        b_trig = 2.0 * k.r * delta[2]
+        d_sq = (delta[0] - k.dx) ** 2 + delta[1] ** 2 + delta[2] ** 2
+        rhs = d_sq + k.r ** 2 - rod_len ** 2
 
         rho = math.hypot(a_trig, b_trig)
         if rho == 0.0:
             return 0.0, False
 
-        ratio = k / rho
+        ratio = rhs / rho
         feasible = abs(ratio) <= 1.0        # 넘으면 로드가 닿지 않음
 
         psi = math.atan2(a_trig, b_trig)
@@ -289,8 +322,9 @@ class AnkleKinematics:
         def near_zero(a: float) -> float:
             return a - 2.0 * math.pi * round(a / (2.0 * math.pi))
 
-        chosen = min((near_zero(c) for c in candidates), key=abs)
-        return rotation_sign * chosen, feasible
+        # 후보는 크랭크 방향이고, 모터각은 그것을 중립 방향에서 잰 것임.
+        chosen = min((near_zero(c - k.phase) for c in candidates), key=abs)
+        return k.sign * chosen, feasible
 
     # ---- 역기구학 ---------------------------------------------------------
     def solve_ik(
@@ -307,14 +341,9 @@ class AnkleKinematics:
             self.envelope.check(pitch_deg, roll_deg)
 
         c1, c2 = self._foot_points(math.radians(pitch_deg), math.radians(roll_deg))
-        g = self.geometry
 
-        a1, ok1 = self._solve_motor_angle(
-            c1 - self._A1, self._L1, g.offset_sign_1, g.rotation_sign_1
-        )
-        a2, ok2 = self._solve_motor_angle(
-            c2 - self._A2, self._L2, g.offset_sign_2, g.rotation_sign_2
-        )
+        a1, ok1 = self._solve_motor_angle(c1 - self._A1, self._L1, self._K1)
+        a2, ok2 = self._solve_motor_angle(c2 - self._A2, self._L2, self._K2)
         if not (ok1 and ok2):
             raise AnkleUnreachableError(
                 f"pitch={pitch_deg:.2f}, roll={roll_deg:.2f} 에 로드 해가 없음 "
@@ -343,7 +372,7 @@ class AnkleKinematics:
 
         유도: 모터각은 로드 길이 제약에서 나옴.
 
-            |B_i(b_i) - C_i|^2 = L_i^2,     b_i = rotation_sign_i * a_i
+            |B_i(b_i) - C_i|^2 = L_i^2,     b_i = rotation_sign_i * a_i + phase_i
 
         이것을 `D_i = C_i - A_i` 로 음함수 미분하면
 
@@ -356,30 +385,30 @@ class AnkleKinematics:
         특이점이거나 로드 해가 없으면 `AnkleUnreachableError` 를 던짐. 그 자세에서는
         모터를 돌려도 발판이 그 방향으로 안 움직이므로 토크가 발산함.
         """
-        g = self.geometry
-        theta, phi = math.radians(pitch_deg), math.radians(roll_deg)
+        sr = self.geometry.roll_sign
+        theta, phi = math.radians(pitch_deg), sr * math.radians(roll_deg)
 
-        roll_m, d_roll_m = _rot_roll(phi), _d_rot_roll(phi)
+        roll_m, d_roll_m = _rot_roll(phi), sr * _d_rot_roll(phi)
         pitch_m, d_pitch_m = _rot_pitch(theta), _d_rot_pitch(theta)
 
         rods = (
-            (self._C1_local, self._A1, self._L1, g.offset_sign_1, g.rotation_sign_1),
-            (self._C2_local, self._A2, self._L2, g.offset_sign_2, g.rotation_sign_2),
+            (self._C1_local, self._A1, self._L1, self._K1),
+            (self._C2_local, self._A2, self._L2, self._K2),
         )
 
         jac = np.zeros((2, 2))
-        for i, (c_local, axis, rod_len, offset_sign, rotation_sign) in enumerate(rods):
+        for i, (c_local, axis, rod_len, k) in enumerate(rods):
             rolled = roll_m @ c_local
             c_point = self._O + pitch_m @ rolled
             dc_dpitch = d_pitch_m @ rolled
             dc_droll = pitch_m @ (d_roll_m @ c_local)
 
             delta = c_point - axis
-            angle, ok = self._solve_motor_angle(delta, rod_len, offset_sign, rotation_sign)
+            angle, ok = self._solve_motor_angle(delta, rod_len, k)
             # `_solve_motor_angle` 이 고른 것과 같은 가지를 써야 함.
-            beta = rotation_sign * angle
+            beta = k.sign * angle + k.phase
             cos_b, sin_b = math.cos(beta), math.sin(beta)
-            denom = g.crank_r * (delta[2] * cos_b - delta[1] * sin_b)
+            denom = k.r * (delta[2] * cos_b - delta[1] * sin_b)
 
             if not ok or abs(denom) < SINGULAR_EPS:
                 raise AnkleUnreachableError(
@@ -390,14 +419,14 @@ class AnkleKinematics:
 
             # C_i - B_i. 유효한 해에서는 크기가 로드 길이임.
             rod_vec = np.array([
-                delta[0] - offset_sign * g.crank_t,
-                delta[1] - g.crank_r * cos_b,
-                delta[2] - g.crank_r * sin_b,
+                delta[0] - k.dx,
+                delta[1] - k.r * cos_b,
+                delta[2] - k.r * sin_b,
             ])
             grad = rod_vec / denom
 
-            jac[i, 0] = rotation_sign * float(grad @ dc_dpitch)
-            jac[i, 1] = rotation_sign * float(grad @ dc_droll)
+            jac[i, 0] = k.sign * float(grad @ dc_dpitch)
+            jac[i, 1] = k.sign * float(grad @ dc_droll)
 
         return jac
 
@@ -524,13 +553,8 @@ class AnkleKinematics:
         값을 그대로 돌려주면 NaN 이 상위로 흘러가는데, 그건 `safety.guards` 가 잡기
         전까지 조용함.
         """
-        g = self.geometry
-        b1 = self._crank_point(
-            self._A1, math.radians(a1_deg), g.offset_sign_1, g.rotation_sign_1
-        )
-        b2 = self._crank_point(
-            self._A2, math.radians(a2_deg), g.offset_sign_2, g.rotation_sign_2
-        )
+        b1 = self._crank_point(self._A1, math.radians(a1_deg), self._K1)
+        b2 = self._crank_point(self._A2, math.radians(a2_deg), self._K2)
 
         phi = math.radians(guess_roll_deg)
         theta = math.radians(guess_pitch_deg)
