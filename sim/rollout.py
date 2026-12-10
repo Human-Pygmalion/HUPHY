@@ -49,6 +49,7 @@ from huphy.robots.biped import join_name                                # noqa: 
 from huphy.telemetry import policy_log, run_name                        # noqa: E402
 
 from huphy_sim.build import DEFAULT_CONFIG, build_sim_biped, default_qpos  # noqa: E402
+from huphy_sim.jitter import Jitter                                     # noqa: E402
 
 DEFAULT_LOG_DIR = HERE / "logs"
 """기록 폴더. **실물 기록(`logs/`)과 섞이지 않게 `sim/logs/` 에 둠.**
@@ -118,7 +119,7 @@ def torque_source(robot):
     return read
 
 
-def naming(args, policy, model, commands, world) -> tuple:
+def naming(args, policy, model, commands, world, jit=None) -> tuple:
     """기록 이름 조각과 첫 줄. **이름에 `sim` 이 들어감.**
 
     실물 기록과 같은 폴더(`logs/policy/`)에 같은 열 이름으로 남으므로, 이름에
@@ -138,6 +139,7 @@ def naming(args, policy, model, commands, world) -> tuple:
         extra={
             "sim": True,
             "hz": args.hz if args.hz and args.hz != policy.hz else None,
+            **(jit.tags() if jit is not None else {}),
         },
     )
     meta = run_name.header(
@@ -149,6 +151,9 @@ def naming(args, policy, model, commands, world) -> tuple:
         hz=args.hz or policy.hz,
         approach=args.approach,
         teleop=bool(args.teleop),
+        # 표본값은 **살아 있는 사전**임 -- 밀기 목록이 실행 중에 채워지는데
+        # 이 첫 줄은 시작할 때 만들어 끝날 때 쓰므로, 복사하면 밀기가 빈다.
+        jitter=jit.drawn() if jit is not None else None,
         **{k: float(v) for k, v in targets.items()},
     )
     return parts, meta
@@ -220,6 +225,15 @@ def build_parser() -> argparse.ArgumentParser:
                        ("decel", "뗐을 때의 감속도")):
         p.add_argument(f"--{name}", action="append", default=[], metavar="이름=값",
                        help=f"--teleop 의 {what}. 예: --{name} vx=0.5")
+    p.add_argument("--seed", type=int, metavar="N",
+                   help="초기조건·외란을 뽑는 난수 씨앗. --jitter/--push 에 필요함. "
+                        "같은 씨앗을 두 정책에 주면 **같은 조건**에서 출발함")
+    p.add_argument("--jitter", action="store_true",
+                   help="초기조건을 흔듦 (관절 시작각, hip_roll 벌림, 낙하 높이, "
+                        "몸통 초기속도). 값은 학습 때 쓴 범위임 (huphy_sim/jitter.py)")
+    p.add_argument("--push", action="store_true",
+                   help="달리는 중 몸통을 수평으로 밀음 (0~100 N, 0.1~0.2초, "
+                        "쿨다운 2~10초). 학습 때 쓴 범위임")
     p.add_argument("--log", nargs="?", type=Path, const=DEFAULT_LOG_DIR,
                    help=f"기록을 남길 폴더 (기본 {DEFAULT_LOG_DIR}). "
                         "열 이름은 실물 로그와 같고 이름 끝에 _sim 이 붙음")
@@ -246,6 +260,13 @@ def main(argv=None) -> int:
         raise SystemExit(f"{e}") from e
     commands = _parse_commands(args.cmd, policy)
 
+    if (args.jitter or args.push) and args.seed is None:
+        raise SystemExit("--jitter / --push 에는 --seed 가 필요함 "
+                         "(씨앗이 없으면 어떤 조건이었는지 기록으로 되돌릴 수 없음)")
+    jit = Jitter(args.seed if args.seed is not None else 0,
+                 joints=args.jitter, spread=args.jitter,
+                 drop=args.jitter, vel=args.jitter, push=args.push)
+
     policy_hz = policy.hz
     if args.hz is None:
         args.hz = policy_hz
@@ -262,7 +283,11 @@ def main(argv=None) -> int:
     world.cycle_s = 1.0 / float(args.hz)
 
     target_pose = policy.default_pose()
-    world.reset(default_qpos(target_pose))
+    # 교란은 **기준자세에 더해** 놓고 시작함. 접근 구간의 목표는 교란 없는
+    # 기준자세 그대로 둠 -- 학습 쪽도 관절을 틀어 놓고 정책을 돌리는 것이지,
+    # 틀어진 자세를 목표로 주는 것이 아님.
+    world.reset(default_qpos(jit.pose(target_pose)))
+    jit.start(world)
     # **루프가 돌기 전에 이미 멈춰 둠.** 아래의 connect/get_observation 이 버스를
     # 거쳐 상태를 읽는데, 그때마다 세계가 한 주기(20 ms)씩 토크 없이 굴러감.
     # 멈추지 않으면 정책이 시작되기도 전에 몇 주기를 떨어져, 첫 관찰에 없어야 할
@@ -304,7 +329,7 @@ def main(argv=None) -> int:
     }
 
     log = None
-    log_naming = (naming(args, policy, model, commands, world)
+    log_naming = (naming(args, policy, model, commands, world, jit)
                   if args.log is not None else ((), ""))
     if args.log is not None:
         log = policy_log.PolicyLog(
@@ -351,6 +376,7 @@ def main(argv=None) -> int:
             return command
 
         elapsed = t - started_at[0]
+        jit.push(world, world.cycle_s)
         height = world.base_height_m
         lowest[0] = min(lowest[0], height)
         last[0] = height
