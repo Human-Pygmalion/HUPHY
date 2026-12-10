@@ -80,7 +80,7 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Optional
+from typing import Dict, Optional
 
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
@@ -101,7 +101,8 @@ from huphy.scripts.commission import all_legs
 from huphy.telemetry.track_log import joint_limits
 
 from . import convert, latency_tap, logbridge
-from .freshness import CONTROL_TARGET_STALE_S, Freshness, Latest
+from .freshness import (CONTROL_TARGET_STALE_S, IMU_REMIND_S, IMU_STALE_S,
+                        Freshness, Latest)
 
 STATUS_HZ = 5.0
 """`loop_status` 를 내보내는 주기. 사람이 보는 값이라 느려도 됨."""
@@ -275,6 +276,8 @@ class ControlNode(Node):
 
         한 번만 읽음. 매 발행마다 로봇에 안 물어봄."""
         self.imus = tuple(self.robot.imus)
+        self._imu_gap: Dict[str, Optional[Dict[str, float]]] = {}
+        """IMU 이름 -> 끊긴 동안의 기록. 안 끊겼으면 없거나 `None`."""
         self.get_logger().info(
             f"{self.robot.id}  {self.hz:.0f}Hz  모터 {len(self.names)}개  "
             f"IMU {len(self.imus)}개  — OBSERVE 로 시작 (토크 없음)")
@@ -476,6 +479,7 @@ class ControlNode(Node):
             state = states.get(imu.name)
             if state is None:
                 continue
+            self._watch_imu(imu.name, state)
             gyro, accel, gravity = convert.imu_arrays(state)
             m = Imu()
             m.header.stamp, m.header.frame_id = stamp, imu.name
@@ -488,6 +492,50 @@ class ControlNode(Node):
             g.header.stamp, g.header.frame_id = stamp, imu.name
             g.vector.x, g.vector.y, g.vector.z = gravity
             self.gravity_pub.publish(g)
+
+    def _watch_imu(self, name: str, state, now: Optional[float] = None) -> None:
+        """IMU 가 새 값을 안 주면 터미널에 찍음. **로봇은 안 멈춤.**
+
+        ## 왜 여기서 보는가
+
+        밑에서 `m.header.stamp` 에 **지금 시각을 새로 찍어** 발행함. 그래서 값이
+        굳어도 받는 쪽(`policy_node`)에는 갓 도착한 값으로 보이고, 그쪽
+        `Freshness` 는 메시지가 오는지만 보므로 안 걸림. 2026-11-20·11-23 에
+        newwalk 실물 기록 14개가 그래서 자세 관측이 상수인 채로 찍혔음.
+
+        `ImuState.stamp` 은 ROS 와 무관하게 **드라이버 스레드가 패킷을 디코드한
+        순간** 박히는 값임 (`sensors/ebimu/protocol.py` 의 `to_state`). 패킷이
+        안 오면 `_latest` 가 안 바뀌어 `stamp` 도 안 바뀌므로 `age_ms` 가 자람.
+        그 나이를 **ROS 메시지로 넘기기 전에** 보는 것이 이 함수임.
+
+        고치지는 못함 -- 값은 계속 굳어 있고 이 노드를 다시 띄워야 돌아옴. 조용히
+        그러는 대신 보이게 하는 것까지가 이 함수의 일임.
+
+        `now` 는 시험에서 시계를 넣기 위한 자리임 (`ImuState.age_ms` 와 같은 규약).
+        """
+        now = time.monotonic() if now is None else float(now)
+        age_s = state.age_ms(now) / 1000.0 if state.is_valid else -1.0
+        gap = self._imu_gap.get(name)
+
+        if 0.0 <= age_s <= IMU_STALE_S:
+            if gap is not None:
+                self.get_logger().warning(
+                    f"IMU {name} 이 돌아옴 -- {gap['peak']:.2f}초 끊겼음")
+                self._imu_gap[name] = None
+            return
+
+        if gap is None:
+            self._imu_gap[name] = {"peak": max(age_s, 0.0), "said": now}
+            self.get_logger().warning(
+                f"IMU {name} 에서 값을 한 번도 못 받음" if age_s < 0.0 else
+                f"IMU {name} 이 끊김 -- 마지막 값에서 {age_s:.2f}초 지남")
+            return
+
+        gap["peak"] = max(gap["peak"], age_s)
+        if now - gap["said"] >= IMU_REMIND_S:
+            gap["said"] = now
+            self.get_logger().warning(
+                f"IMU {name} 이 아직 끊김 -- {gap['peak']:.1f}초째")
 
     def _publish_latency(self) -> None:
         """큐에 쌓인 송신·수신 사건을 한 메시지로 냄. 없으면 안 냄.
