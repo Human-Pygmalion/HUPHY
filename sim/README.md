@@ -72,7 +72,7 @@ python3 sim/rollout.py --policy walk --cmd vx=0.3 --log      # sim/logs/ 에 기
 
 ### 명령 넣기 -- 고정값 또는 키 조작
 
-명령 이름은 꾸러미 계약이 정함. `walk`·`stair_slope` 는 `vx`·`wz`, `newwalk` 은
+명령 이름은 꾸러미 계약이 정함. `walk`·`stair_slope` 는 `vx`·`wz`, `newwalk`·`torso_walk` 은
 `vx`·`vy`·`wz`, `squat` 은 `h_star`, `motion399`·`motion545` 는 명령이 없음.
 
 **고정값**은 `--cmd` 임. 실행 내내 그 값으로 감.

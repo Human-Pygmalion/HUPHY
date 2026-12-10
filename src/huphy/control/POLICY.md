@@ -27,6 +27,7 @@
 ```bash
 huphy-run --policy walk --cmd vx=0.5         # 걷기 (--policy 는 필수)
 huphy-run --policy newwalk --cmd vx=0.3 --cmd vy=0.2   # 평지 걷기 (옆걸음 있음)
+huphy-run --policy torso_walk --cmd vx=0.3   # 같은 계약. 상체를 단 로봇용
 huphy-run --policy stair_slope --cmd vx=0.5     # 계단·경사 (앞으로만)
 huphy-run --policy squat --cmd h_star=0.80    # 스쿼트
 ```
@@ -42,6 +43,9 @@ config/policies/
   newwalk/
     deploy_contract.json     학습 쪽 deploy.yaml 에서 옮겨 적음. 관찰 45칸 (vy 가 있음)
     flat_uniondr_kneeflex_129400.pt  체크포인트 129400. 평지 전용, 실물 미검증
+  torso_walk/
+    deploy_contract.json     newwalk 과 같은 계약. package 칸만 다름
+    tor223f_149398.pt        체크포인트 149398. 상체를 단 로봇으로 학습, 실물 미검증
   stair_slope/
     deploy_contract.json     학습 쪽 deploy.yaml 에서 옮겨 적음
     stairs_slopes12_99998.pt  체크포인트 99998. 49999 에서 이어 학습

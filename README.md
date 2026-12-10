@@ -963,6 +963,7 @@ Ctrl-Q 까지 계속함. 끝나면 실패 집계를 찍음. 자세한 것은 [6�
 |---|---|---|---|
 | `walk` | 속도 명령 걷기 | 44 | `vx` m/s, `wz` rad/s. 기본 0 |
 | `newwalk` | 속도 명령 걷기. 평지 전용, 옆걸음 있음 | 45 | `vx`·`vy` m/s, `wz` rad/s. 기본 0 |
+| `torso_walk` | 같은 계약. **상체를 단 로봇**용, 실물 미검증 | 45 | `vx`·`vy` m/s, `wz` rad/s. 기본 0 |
 | `squat` | 목표 골반 높이로 앉았다 일어섬 | 43 | `h_star` m. 0.65~0.895, 기본 0.8914 |
 | `motion545` | 기준 궤적 659프레임 재생 (모션 추종) | 114 | **없음** -- 따라갈 궤적이 꾸러미 안에 있음 |
 | `motion399` | 기준 궤적 1511프레임 재생 (모션 추종) | 114 | **없음** -- 같음 |
@@ -1022,7 +1023,7 @@ huphy-run --policy squat --teleop                     # squat
 
 | 설정 | 기본 | 뜻 |
 |---|---|---|
-| `--max 이름=값` | **계약의 학습 범위** (없으면 1.0) | 속도 상한 (vx m/s, wz rad/s). `newwalk` 은 vx 1.5 · vy 1.0 · wz 1.0, `stair_slope` 는 vx 2.0, `walk` 은 범위가 없어 1.0. 더 크게 줘도 계약 범위에서 깎임 |
+| `--max 이름=값` | **계약의 학습 범위** (없으면 1.0) | 속도 상한 (vx m/s, wz rad/s). `newwalk`·`torso_walk` 은 vx 1.5 · vy 1.0 · wz 1.0, `stair_slope` 는 vx 2.0, `walk` 은 범위가 없어 1.0. 더 크게 줘도 계약 범위에서 깎임 |
 | `--accel 이름=값` | 0.5 (h_star 0.05) | 누르는 동안의 가속도. h_star 는 움직이는 속도 m/s |
 | `--decel 이름=값` | 1.0 | 뗐을 때의 감속도. 반대 키로 멈출 때도 이 값 |
 
@@ -1323,7 +1324,7 @@ python3 sim/rollout.py --policy walk --duration 10  # 생략하면 Ctrl-Q 까지
 둠 (기준 자세는 가만히 못 버팀. 실물에서 사람이 붙잡고 있는 자리임).
 
 명령도 실물과 같은 두 가지임. `--cmd vx=0.3` 으로 고정값을 주거나, `--teleop` 으로
-pygame 창에서 키로 조작함 (`walk` 은 `W`/`S`·`A`/`D`, `newwalk` 은 거기에 `Q`/`E`,
+pygame 창에서 키로 조작함 (`walk` 은 `W`/`S`·`A`/`D`, `newwalk`·`torso_walk` 은 거기에 `Q`/`E`,
 `squat` 은 위/아래 화살표 -- `control/teleop.py` 를 그대로 씀).
 
 정책이 낸 값은 두 가지로 보임. `--view` 면 **명령한 자세를 반투명 로봇으로 겹쳐
@@ -1340,8 +1341,10 @@ pygame 창에서 키로 조작함 (`walk` 은 `W`/`S`·`A`/`D`, `newwalk` 은 �
 **안 잡히는 것**: 캘리브레이션 sign/offset(왕복에서 상쇄됨), CAN 지연·응답 누락,
 인코더 영점 오차, 발열, IMU 노이즈, 지형, 외력.
 
-자세한 것은 [sim/README.md](sim/README.md). 지금 꾸러미 다섯(`walk`·`newwalk`·
-`stair_slope`·`motion399`·`squat`)이 모두 서 있음.
+자세한 것은 [sim/README.md](sim/README.md). 지금 꾸러미 여섯(`walk`·`newwalk`·
+`torso_walk`·`stair_slope`·`motion399`·`squat`)이 모두 서 있음. 다만 `torso_walk` 은
+상체를 단 로봇으로 학습한 것이고 시뮬 모델에는 상체가 없음 (23.63kg 대 40.06kg) --
+우리 코드 경로로 돌아간다는 것까지만 확인된 것임.
 
 ---
 

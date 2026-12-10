@@ -197,11 +197,11 @@ ROS 없이 돌리는 `huphy-run` 한 번이 아래처럼 쪼개져 있음. **ROS
 #### 띄울 것 한눈에
 
 런치 하나가 터미널 하나를 차지함. **위에서부터 순서대로** 띄움. 정책은 걷기 예시 --
-`walk` 자리를 `newwalk` / `stair_slope` / `squat` 로 바꾸면 됨. 정책·창·패드에는
+`walk` 자리를 `newwalk` / `torso_walk` / `stair_slope` / `squat` 로 바꾸면 됨. 정책·창·패드에는
 **같은 정책**을 줌.
 
 터미널 2 는 **정책 종류에 따라 런치가 다름.** 속도 명령 정책(`walk`,
-`newwalk`, `stair_slope`, `squat`)은 `policy.launch.py`, 모션 추종 정책
+`newwalk`, `torso_walk`, `stair_slope`, `squat`)은 `policy.launch.py`, 모션 추종 정책
 (`motion545` · `motion399`)은 `motion.launch.py` 임. **둘 중 하나만** 띄울 것 -- 둘 다 띄우면
 같은 `joint_targets` 에 두 노드가 목표각을 냄.
 
@@ -238,7 +238,7 @@ ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml
 
 #### A-2. 정책 노드 띄우기  `[작업 기계]`
 
-**다섯 중 하나만** 침 -- 어느 정책을 돌릴지 고르는 것. 마지막 하나는 런치가 다름.
+**여섯 중 하나만** 침 -- 어느 정책을 돌릴지 고르는 것. 마지막 하나는 런치가 다름.
 
 ```bash
 # 걷기 -- /huphy/cmd_vel 로 앞뒤·회전 속도를 줌
@@ -246,6 +246,9 @@ ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/walk
 
 # 평지 걷기 (newwalk) -- 같은 토픽에 linear.y(옆걸음)까지 씀
 ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/newwalk
+
+# 상체를 단 로봇 (torso_walk) -- newwalk 과 같은 명령. 실물 미검증
+ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/torso_walk
 
 # 계단·경사 걷기 -- /huphy/cmd_vel 의 linear.x 만. angular.z 는 0 으로 잘림
 ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope
@@ -330,6 +333,9 @@ ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/walk
 # 평지 걷기 (newwalk) -- 위에 더해 Q/E 로 옆걸음
 ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/newwalk
 
+# 상체를 단 로봇 (torso_walk) -- 키는 newwalk 과 같음
+ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/torso_walk
+
 # 계단·경사 -- W/S 앞뒤만. A/D 키가 아예 안 생김
 ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope
 
@@ -340,7 +346,7 @@ ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/squat
 | 창에서 누르는 키 | 하는 일 | 기존으로 치면 |
 |---|---|---|
 | W/S · A/D | 걷기 앞뒤 · 회전. 누르는 동안 가속, 떼면 감속해 0 | `--teleop` 의 W/S/A/D |
-| Q/E | 옆걸음 (`vy`). **`newwalk` 에만 생김** -- 다른 정책은 그 칸이 없음 | `--teleop` 의 Q/E |
+| Q/E | 옆걸음 (`vy`). **`newwalk`·`torso_walk` 에만 생김** -- 다른 정책은 그 칸이 없음 | `--teleop` 의 Q/E |
 | ↑/↓ | 스쿼트 높이 | `--teleop` 의 ↑/↓ |
 | Space | 속도 즉시 0 | 같음 |
 | **R** | 기준 자세로 (`approach`). **토크가 켜져 있을 때만** -- 아니면 안 보내고 로그에 "먼저 enable" | (없음 -- `huphy-run` 은 켜자마자 감) |
@@ -350,7 +356,7 @@ ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/squat
 창 맨 위에 지금 상태가 뜸 -- `Torque OFF` / `R: go to ready pose` / `Moving to ready pose` /
 `Ready. Enter: start policy` / `POLICY RUNNING`. **토크 켜기(`enable`)는 키로 안 함** -- 명령으로
 침. 속도 상한 등은 `max:="vx=0.8" accel:="vx=0.4" decel:="vx=1.5"` (`--max` 등과 같음).
-**상한 기본값은 그 정책이 학습한 범위임** -- `newwalk` 은 vx 1.5 · vy 1.0 · wz 1.0,
+**상한 기본값은 그 정책이 학습한 범위임** -- `newwalk`·`torso_walk` 은 vx 1.5 · vy 1.0 · wz 1.0,
 `stair_slope` 는 vx 2.0, `walk` 은 계약에 범위가 없어 1.0. 줄일 때만 `max:=` 를 주면 됨.
 
 창을 쓰면 A-4·A-5·A-6 의 명령을 대신함 (enable 만 명령).
@@ -367,6 +373,9 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/walk
 
 # 평지 걷기 (newwalk) -- 오른쪽 스틱 가로(옆걸음)까지 먹음
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/newwalk
+
+# 상체를 단 로봇 (torso_walk) -- 패드 배치는 newwalk 과 같음
+ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/torso_walk
 
 # 계단·경사 -- 왼쪽 스틱 앞뒤만. 십자키 가로가 아예 안 배정됨
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope
@@ -390,7 +399,7 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/moti
 | 패드 | 하는 일 |
 |---|---|
 | 왼쪽 스틱 세로 | `vx` 앞뒤 (스틱값 × 그 명령의 `max`) |
-| 오른쪽 스틱 가로 | `vy` 옆걸음. **`newwalk` 에만 있음** -- 다른 정책은 밀어도 아무 일이 없음 |
+| 오른쪽 스틱 가로 | `vy` 옆걸음. **`newwalk`·`torso_walk` 에만 있음** -- 다른 정책은 밀어도 아무 일이 없음 |
 | 십자키 가로 | `wz` 회전. 십자키는 0 아니면 ±1 뿐이라 스틱과 달리 `accel`(기본 0.5 rad/s²)로 올리고 떼면 `decel`(1.0)로 0 까지 내림 |
 | 십자키 세로 | `h_star` 높이. `accel`(기본 0.05 m/s)씩 움직이고 계약의 범위에서 멈춤 |
 | **RB** | 누르고 있는 동안에만 명령이 먹음. 떼면 속도 0, 높이는 마지막 값 유지 |
@@ -495,7 +504,7 @@ ros2 run huphy_ros cmd_node --ros-args -p policy:=$HOME/HUPHY/config/policies/ne
 ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist \
   '{linear: {x: 0.2}, angular: {z: 0.0}}'
 
-# 평지 걷기(newwalk): linear.y 로 옆걸음까지 (-1 ~ 1 m/s)
+# 평지 걷기(newwalk · torso_walk): linear.y 로 옆걸음까지 (-1 ~ 1 m/s)
 ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist \
   '{linear: {x: 0.2, y: 0.1}, angular: {z: 0.0}}'
 
@@ -510,7 +519,7 @@ ros2 topic pub -r 20 /huphy/h_star std_msgs/msg/Float64 '{data: 0.80}'
 | 명령 | 하는 일 | 기존으로 치면 |
 |---|---|---|
 | `topic pub cmd_vel` | 걷기 속도 명령 | `--cmd vx=0.2 wz=0` 또는 `--teleop` 의 W·S·A·D |
-| `topic pub cmd_vel` (newwalk) | `linear.y` 까지 씀 | `--cmd vx=0.2 vy=0.1` 또는 `--teleop` 의 Q·E |
+| `topic pub cmd_vel` (newwalk · torso_walk) | `linear.y` 까지 씀 | `--cmd vx=0.2 vy=0.1` 또는 `--teleop` 의 Q·E |
 | `topic pub cmd_vel` (계단·경사) | 전진 속도만. `angular.z` 는 무시됨 | `--cmd vx=0.3` 또는 `--teleop` 의 W·S |
 | `topic pub h_star` | 스쿼트 높이 명령 | `--cmd h_star=0.80` 또는 `--teleop` 의 ↑↓ |
 
@@ -614,7 +623,7 @@ ros2 launch huphy_ros local.launch.py \
 | 명령 | 하는 일 | 기존으로 치면 |
 |---|---|---|
 | `huphy-can up` | CAN 채널을 1 Mbps 로 올림 | 같음 |
-| `local.launch.py` | 제어 노드(`OBSERVE`, 토크 없음)와 정책 노드(불러만 둠)를 **한 번에** 띄움. 정책은 `policy:=` 로 고름 -- `walk` / `newwalk` / `stair_slope` / `squat`. **기록 노드는 안 띄움** | `huphy-test --robot watch` 상태 + `huphy-run --policy <이름>` 의 불러오기 |
+| `local.launch.py` | 제어 노드(`OBSERVE`, 토크 없음)와 정책 노드(불러만 둠)를 **한 번에** 띄움. 정책은 `policy:=` 로 고름 -- `walk` / `newwalk` / `torso_walk` / `stair_slope` / `squat`. **기록 노드는 안 띄움** | `huphy-test --robot watch` 상태 + `huphy-run --policy <이름>` 의 불러오기 |
 
 로그 끝에 `approach 를 기다림` 과 `OBSERVE 로 시작` 이 나오면 된 것임.
 
@@ -1305,7 +1314,8 @@ PYTHONPATH=ros/huphy_ros:src python3 -m pytest tests/test_ros_cmd.py -q
 | 정책 | 관찰 | 명령 토픽 |
 |---|---|---|
 | `walk` | 44 | `/huphy/cmd_vel` (Twist) 의 `linear.x` -> `vx`, `angular.z` -> `wz`. `vy` 칸 없음 |
-| `newwalk` | 45 | 같은 토픽, `linear.x` -> `vx`, **`linear.y` -> `vy`**, `angular.z` -> `wz`. `vy` 칸이 있는 유일한 정책임 |
+| `newwalk` | 45 | 같은 토픽, `linear.x` -> `vx`, **`linear.y` -> `vy`**, `angular.z` -> `wz` |
+| `torso_walk` | 45 | `newwalk` 과 같음. `vy` 칸이 있는 정책은 이 둘뿐임 |
 | `stair_slope` | 44 | 같은 토픽, `linear.x` -> `vx` 만. **`angular.z` 는 0 으로 잘림** |
 | `squat` | 43 | `/huphy/h_star` (Float64) -> `h_star` [m]. 0.1 m/s 로 다가감 |
 
