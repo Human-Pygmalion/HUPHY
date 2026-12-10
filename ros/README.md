@@ -1,18 +1,18 @@
 # `ros/` — ROS 2 래퍼
 
-`huphy` 를 라이브러리로 쓰는 ROS 2 패키지. 노드 둘 + 조작 노드 둘 (창, 패드) +
-기록 노드.
+`huphy` 를 라이브러리로 쓰는 ROS 2 패키지. 제어·정책 노드 둘 + 조작 노드 셋 (창, 패드,
+숫자 칸) + 기록 노드 + 전류 노드.
 
 | 노드 | 하는 일 | 어디서 |
 |---|---|---|
-| `control_node` | 모터를 몲. 100Hz, CAN, 가드 | 모션보드 (CAN·IMU 가 붙은 쪽) |
-| `policy_node` | 갈 자세를 냄. **속도 명령** 정책 (`vx`·`wz`·`h*`). 50Hz | 작업 기계 (사람이 쓰는 쪽) |
-| `motion_node` | 갈 자세를 냄. **모션 추종** 정책 (기준 궤적 재생). 50Hz. `policy_node` 와 둘 중 하나만 | 작업 기계 (사람이 쓰는 쪽) |
-| `teleop_node` | (선택) `huphy-run --teleop` 과 같은 창으로 명령·시작·멈춤 | 작업 기계 (화면 있는 쪽) |
-| `gamepad_node` | (선택) Xbox 패드로 명령·토크·시작·멈춤. `joy_node` 와 같이 띄움. 명령 없는 정책은 버튼만 | 작업 기계 (패드 꽂은 쪽) |
-| `cmd_node` | (선택) **디버깅·시험용.** 터미널 안에 칸을 띄워 명령을 숫자로 줌. 화면·패드 불필요 | 작업 기계 (`ros2 run` 으로만) |
-| `log_node` | (선택) `huphy-run --log` 과 같은 JSON 기록. 구독만 함 | 아무 기계 (파일이 거기 모임) |
-| `current_node` | (선택) 전류계로 로봇 전체 DC 전류를 재서 냄. 제어도 추론도 안 함 | 전류계를 꽂은 기계 (CAN 과 무관) |
+| `control_node` | 모터를 몲. 100Hz, CAN, 가드 | 제어 PC (CAN·IMU 가 붙은 쪽) |
+| `policy_node` | 갈 자세를 냄. **속도 명령** 정책 (`vx`·`wz`·`h*`). 50Hz | 작업 PC (사람이 쓰는 쪽) |
+| `motion_node` | 갈 자세를 냄. **모션 추종** 정책 (기준 궤적 재생). 50Hz. `policy_node` 와 둘 중 하나만 | 작업 PC (사람이 쓰는 쪽) |
+| `teleop_node` | (선택) `huphy-run --teleop` 과 같은 창으로 명령·시작·멈춤 | 작업 PC (화면 있는 쪽) |
+| `gamepad_node` | (선택) Xbox 패드로 명령·토크·시작·멈춤. `joy_node` 와 같이 띄움. 명령 없는 정책은 버튼만 | 작업 PC (패드 꽂은 쪽) |
+| `cmd_node` | (선택) **디버깅·시험용.** 터미널 안에 칸을 띄워 명령을 숫자로 줌. 화면·패드 불필요 | 작업 PC (`ros2 run` 으로만) |
+| `log_node` | (선택) `huphy-run --log` 과 같은 JSON 기록. 구독만 함 | 아무 PC (파일이 거기 모임) |
+| `current_node` | (선택) 전류계로 로봇 전체 DC 전류를 재서 냄. 제어도 추론도 안 함 | 전류계를 꽂은 PC (CAN 과 무관) |
 
 패키지는 둘임.
 
@@ -22,12 +22,12 @@
 | `huphy_ros_interfaces` | `ament_cmake` | 기록용 메시지 6개. 제어 토픽은 표준 타입 그대로임 |
 
 D455 를 쓸 때는 노드가 하나 더 돎. **그건 우리가 만든 것이 아니라 인텔 공식
-패키지임** -- 아래 [카메라 (D455)](#c-카메라-d455).
+패키지임** -- 아래 [카메라 (D455)](#카메라-d455).
 
 | 노드 | 하는 일 | 어디서 | 누가 만든 것 |
 |---|---|---|---|
-| `realsense2_camera_node` | D455 를 열어 깊이·색·IMU 를 토픽으로 냄 | 카메라가 USB 로 꽂힌 기계 | 인텔 (`realsense2_camera`) |
-| `robot_state_publisher` · `rviz2` | 관절각으로 3D 모델을 움직여 보여 줌 ([3D 로 보기](#e-3d-로-보기-rviz)) | 화면 있는 기계 | ROS 기본 |
+| `realsense2_camera_node` | D455 를 열어 깊이·색·IMU 를 토픽으로 냄 | 카메라가 USB 로 꽂힌 PC | 인텔 (`realsense2_camera`) |
+| `robot_state_publisher` · `rviz2` | 관절각으로 3D 모델을 움직여 보여 줌 ([3D 로 보기](#3d-로-보기-rviz)) | 화면 있는 PC | ROS 기본 |
 
 그림은 [`ros.drawio`](ros.drawio). 설계 근거는 **아래쪽 "아래는 설계"** 부터.
 
@@ -35,10 +35,10 @@ D455 를 쓸 때는 노드가 하나 더 돎. **그건 우리가 만든 것이 �
 
 ---
 
-## 설치 (새 컴퓨터)
+## 설치 (새 PC)
 
 **한 번만 하면 됨.** 끝나면 터미널을 새로 열 때 따로 할 것이 없음.
-두 기계(모션보드, 작업 기계) 모두 똑같이 함.
+두 PC (제어 PC, 작업 PC) 모두 똑같이 함.
 
 | | |
 |---|---|
@@ -71,18 +71,18 @@ ros/install.sh
 | 5 | `~/.bashrc` 에 자동 설정을 넣음 (`# >>> huphy >>>` 블록). 다시 실행하면 블록을 바꿔 끼움 |
 | 6 | `huphy_ros` 가 보이는지, 노드가 가상환경 파이썬으로 도는지 확인 |
 
-`ROS_DOMAIN_ID` 는 7 로 들어감. **두 기계가 같은 값이어야 함** — 다르면 에러 없이
+`ROS_DOMAIN_ID` 는 7 로 들어감. **두 PC 가 같은 값이어야 함** — 다르면 에러 없이
 서로 안 보임. 바꾸려면 `HUPHY_DOMAIN_ID=9 ros/install.sh`.
 
 ### 따로 까는 것
 
-`install.sh` 는 **안 깖.** 쓰는 기계에서만 깔면 됨 -- 모션보드에는 보통 필요 없음.
+`install.sh` 는 **안 깖.** 쓰는 PC 에서만 깔면 됨 -- 제어 PC 에는 보통 필요 없음.
 
-| 쓸 때 | 어느 기계 | 명령 |
+| 쓸 때 | 어느 PC | 명령 |
 |---|---|---|
-| RViz 로 3D 보기 | 화면 있는 기계 (작업 기계) | `sudo apt install ros-humble-rviz2` |
-| 로그를 걸러 보기 (rqt_console) | 보는 기계 | `sudo apt install ros-humble-rqt-console` |
-| D455 카메라 | 카메라가 꽂힌 기계 | [카메라 (D455)](#c-카메라-d455) |
+| RViz 로 3D 보기 | 화면 있는 PC (작업 PC) | `sudo apt install ros-humble-rviz2` |
+| 로그를 걸러 보기 (rqt_console) | 보는 PC | `sudo apt install ros-humble-rqt-console` |
+| D455 카메라 | 카메라를 꽂은 PC | [카메라 (D455)](#카메라-d455) |
 
 ### 다시 빌드할 때
 
@@ -104,7 +104,7 @@ ros/install.sh
 ### D455 설치 (카메라를 쓸 때만)
 
 **`ros/install.sh` 는 이걸 안 깖.** 카메라를 안 쓰면 없어도 나머지는 다 돎.
-**카메라가 USB 로 꽂히는 기계에서만** 깔면 됨.
+**카메라가 USB 로 꽂히는 PC 에서만** 깔면 됨.
 
 ```bash
 sudo apt install -y ros-humble-librealsense2*      # 인텔 SDK (librealsense2)
@@ -129,114 +129,317 @@ lsusb | grep -i intel                    # 꽂혀 있으면 Intel RealSense 가 
 
 ## 실행
 
-이 장은 **따라 치는 순서대로** 되어 있음.
+이 장은 **따라 치는 순서대로** 되어 있음. 먼저 쓰는 방식을 고름.
 
-```
-A 또는 B   로봇을 움직이는 데 필요한 전부 (제어 노드 -> 정책 노드 -> 토크 -> 기준 자세 -> 정책 -> 명령 -> 멈춤)
-   C       카메라를 쓸 때만       -- 혼자 돌아서 언제 띄워도 됨
-   D       기록을 남길 때만       -- **정책 시작 전에** 띄울 것
-   E       3D 로 볼 때만 (RViz)   -- 제어 노드만 떠 있으면 됨
-```
-
-**A 와 B 는 둘 중 하나만 따라감** -- 서로를 참조하지 않음.
-
-| 띄우는 방법 | 언제 | 단락 |
+| | 언제 | 단락 |
 |---|---|---|
-| **두 기계** | 실제 배치. 모션보드는 로봇에, 작업 기계는 사람 앞에 | [A. 두 기계](#a-두-기계) |
-| **한 기계** | 개발·점검. CAN·IMU 가 붙은 기계 하나에서 노드 둘 다 | [B. 한 기계](#b-한-기계) |
+| **1 PC** | 개발·점검. CAN·IMU 가 붙은 PC 하나에서 전부 | [1 PC 로 돌릴 때](#1-pc-로-돌릴-때) |
+| **2 PC** | 실제 배치. 제어 PC 는 로봇에, 작업 PC 는 사람 앞에 | [2 PC 로 돌릴 때](#2-pc-로-돌릴-때) |
 
-C·D·E 는 **A·B 어느 쪽을 따라왔든 같음.** 터미널을 하나씩 더 쓰는 선택 사항임.
+**두 단락은 둘 중 하나만 따라감** -- 서로를 참조하지 않음.
 
-| | 언제 쓰나 | 단락 |
+### 터미널은 노드마다 하나
+
+**런치는 띄운 터미널을 계속 차지함.** 로그를 그 터미널에 계속 찍고, Ctrl-C 를 누르면
+그 노드가 꺼짐. 그래서 **노드 하나에 터미널 하나**임 -- 한 터미널에서 두 런치를 띄울
+수 없고, `&` 로 뒤로 보내면 로그가 섞이고 Ctrl-C 로 하나만 끌 수 없음.
+
+서비스 호출(`ros2 service call`)과 토픽 확인(`ros2 topic echo`)도 **또 다른 터미널**에서
+침. 런치를 띄운 터미널에는 입력을 넣을 수 없음.
+
+ssh 로 들어가 쓸 때도 같음 -- 창을 여러 개 열거나 `tmux` 로 나눔.
+
+### 띄우는 노드 전부
+
+| 터미널 | 런치 | 무엇 | 없으면 |
+|---|---|---|---|
+| 제어 | `control.launch.py` | 모터·IMU 를 100Hz 로 읽고 몲 | 로봇이 안 움직임 |
+| 정책 | `policy.launch.py` **또는** `motion.launch.py` | 갈 자세를 50Hz 로 냄 | 로봇이 안 움직임 |
+| 조작 | `teleop.launch.py` / `gamepad.launch.py` / `ros2 run ... cmd_node` / `ros2 topic pub` | 명령·시작·멈춤 | 명령 없는 정책(모션 추종)이라도 하나는 필요함 -- 명령이 끊기면 토크가 꺼짐 |
+| 기록 | `log.launch.py` | 관절·관찰·지연을 JSON 으로 남김 | 기록이 안 남음. 나머지는 그대로 돎 |
+| 전류 | `current.launch.py` | 전류계로 로봇 전체 DC 전류를 잼 | 기록에 전류 실측 열이 안 생김 |
+| 카메라 | `camera.launch.py` | D455 깊이·색을 토픽으로 냄 | 카메라 토픽이 없음. 제어·정책과 무관 |
+| 뷰어 | `view.launch.py` | 관절각을 RViz 에 3D 로 띄움 | 안 보일 뿐임 |
+
+- **1 PC 에서는 제어·정책이 `local.launch.py` 하나로 묶임** -- 터미널이 하나 줄어듦.
+- 조작은 **네 가지 중 하나만.** 같이 띄우면 같은 토픽에 둘이 번갈아 써서 내 값과 0 이
+  섞임. 자세한 것은 [조작 네 가지](#조작-네-가지).
+- **기록 노드는 정책을 시작하기 전에** 띄울 것 -- 그 전에 흘러간 줄은 못 받음.
+- 카메라·뷰어·전류는 **아무 때나 띄우고 꺼도 됨.** 제어 루프와 무관함.
+- 토크 켜기·기준 자세·정책 시작·멈춤은 런치가 아니라 **서비스**임.
+
+### 정책 고르기
+
+`policy:=` 에 꾸러미 폴더를 줌. **정책 노드·창·패드에 같은 꾸러미**를 줘야 함 -- 명령
+칸과 범위를 그 꾸러미의 계약에서 읽기 때문임.
+
+| 꾸러미 | 명령 | 런치 |
 |---|---|---|
-| 카메라 | D455 로 깊이·색을 볼 때 | [C. 카메라 (D455)](#c-카메라-d455) |
-| 기록 | 관절·관찰·지연을 JSON 으로 남길 때 | [D. 기록 (log_node)](#d-기록-log_node) |
-| 뷰어 | 관절각을 3D 로 볼 때 | [E. 3D 로 보기 (RViz)](#e-3d-로-보기-rviz) |
+| `walk` | `vx`·`wz` | `policy.launch.py` |
+| `newwalk` | `vx`·`vy`·`wz` | `policy.launch.py` |
+| `torso_walk` | `vx`·`vy`·`wz`. 상체를 단 모델. 실물 미검증 | `policy.launch.py` |
+| `stair_slope` | `vx` 만 | `policy.launch.py` |
+| `squat` | `h_star` (골반 높이) | `policy.launch.py` |
+| `motion545` · `motion399` | 없음. 궤적 재생 | `motion.launch.py` |
 
-| 기계 | 붙은 것 | 띄우는 노드 |
-|---|---|---|
-| **모션보드** | CAN 어댑터 (모터) · IMU | `control_node` -- 모터를 읽고 몲 |
-| **작업 기계** | 사람이 쓰는 PC | `policy_node` -- 갈 자세를 계산해 모션보드로 보냄 |
+**모션 추종 정책만 런치가 다름** (`motion.launch.py`). 정책 런치는 **둘 중 하나만**
+띄울 것 -- 둘 다 띄우면 같은 `joint_targets` 에 두 노드가 목표각을 냄.
 
-각 단락은 **평소 쓰는 순서**(띄우기 -> 토크 -> 기준 자세 -> 정책 -> 명령 -> 멈춤)가 먼저 있고, 그 아래에
-**확인**(읽히는지, 토크 없이 정책 출력만)이 따로 있음. 처음 돌리거나 모터·배선을 바꿨으면
-토크 넣기 전에 확인부터 함.
-
-### 기존 명령과 어떻게 대응하나
-
-ROS 없이 돌리는 `huphy-run` 한 번이 아래처럼 쪼개져 있음. **ROS 는 "토크 넣기" 와 "정책
-시작" 이 따로임** -- `huphy-run` 은 켜자마자 토크를 넣고 기준 자세로 감.
-
-| `huphy-*` 로 하던 것 | ROS 에서 |
-|---|---|
-| `huphy-can up` | 같음 (`huphy-can up`) |
-| `huphy-test --robot watch` -- 토크 없이 읽기만 | `control.launch.py` 를 띄운 직후 (`OBSERVE`) + `ros2 topic echo` 로 봄 |
-| `huphy-run --policy <이름>` 의 정책 불러오기 | `policy.launch.py policy:=<폴더>` -- 불러만 두고 아무것도 안 냄 |
-| `huphy-run` 시작 = 토크 켜고 기준 자세로 가서 기다림 | `enable` (토크, 감쇠로 대기) -> `approach` (기준 자세로 3초, 도착하면 붙잡고 기다림) |
-| `huphy-run` 의 **Enter** -- 정책 시작 | `start_policy` |
-| `--teleop` -- pygame 창으로 조작 | `teleop.launch.py` -- 같은 창. R(기준 자세)·Enter(시작)·Esc(끔) |
-| `--cmd vx=0.2` | `ros2 topic pub /huphy/cmd_vel ...` (계단·경사는 `linear.x` 만) |
-| `--cmd h_star=0.80` / `--teleop` 의 ↑↓ | `ros2 topic pub /huphy/h_star ...` |
-| **Ctrl-Q** -- 감쇠 5초 후 토크 끔 | `stop_policy` -> `disable` (감쇠 5초 후 토크 끔). 또는 모션보드 런치에서 Ctrl-C |
-| (없음) | 토크 없이 정책 출력만 보기 -- `OBSERVE` 에서 `approach` -> `start_policy` |
-
-**launch 는 띄운 터미널을 계속 차지함** (끄면 노드도 꺼짐). 그 뒤 명령은 **새 터미널**에서
-침.
+`checkpoint:=` 로 다른 체크포인트를 고름 (`4500` 스쿼트, `37400` 걷기 예전 기본. 지금
+기본은 49999). 안 주면 계약의 기본값임. `stair_slope` 는 `99998` 하나뿐임.
 
 ---
 
-### A. 두 기계
+## 1 PC 로 돌릴 때
 
-모션보드(로봇) + 작업 기계(사람 앞). 각 단계 제목의 `[ ]` 가 **치는 기계**임.
-`ros2 service` · `ros2 topic` 은 네트워크 전체에 통해서 어느 기계에서 쳐도 되지만, 사람이 앉은
-**작업 기계**에서 치는 것으로 적음.
+**CAN·IMU 가 붙은 그 PC 하나에서 전부** 침. 제어 노드와 정책 노드를 런치 하나로 같이
+띄우는 것만 다르고, 그 뒤 서비스·토픽은 2 PC 와 같음.
 
-두 기계의 `ROS_DOMAIN_ID` 가 같아야 함 (설치 스크립트가 7 로 넣음). 다르면 에러 없이 서로
-안 보임.
+### 띄울 것 한눈에 (1 PC)
 
-#### 띄울 것 한눈에
+터미널을 위에서부터 순서대로 띄움. 1·2 는 필수, 3 부터는 선택임.
 
-런치 하나가 터미널 하나를 차지함. **위에서부터 순서대로** 띄움. 정책은 걷기 예시 --
-`walk` 자리를 `newwalk` / `torso_walk` / `stair_slope` / `squat` 로 바꾸면 됨. 정책·창·패드에는
-**같은 정책**을 줌.
+| 터미널 | 띄울 것 |
+|---|---|
+| 1 | `huphy-can up` 후 `ros2 launch huphy_ros local.launch.py config:=$HOME/HUPHY/config/robot.yaml policy:=$HOME/HUPHY/config/policies/walk` |
+| 2 | 조작 하나 -- `teleop.launch.py` / `gamepad.launch.py` / `cmd_node` / `ros2 topic pub` |
+| 3 | 기록할 때만 `ros2 launch huphy_ros log.launch.py` -- **정책 시작 전에** |
+| 4 | 전류계를 꽂았을 때만 `ros2 launch huphy_ros current.launch.py` |
+| 5 | 카메라를 쓸 때만 `ros2 launch huphy_ros camera.launch.py` |
+| 6 | 3D 로 볼 때만 `ros2 launch huphy_ros view.launch.py` |
+| 7 | 서비스 호출·토픽 확인용 빈 터미널 (1-4 부터) |
 
-터미널 2 는 **정책 종류에 따라 런치가 다름.** 속도 명령 정책(`walk`,
-`newwalk`, `torso_walk`, `stair_slope`, `squat`)은 `policy.launch.py`, 모션 추종 정책
-(`motion545` · `motion399`)은 `motion.launch.py` 임. **둘 중 하나만** 띄울 것 -- 둘 다 띄우면
-같은 `joint_targets` 에 두 노드가 목표각을 냄.
+**`local.launch.py` 는 속도 명령 정책만 띄움** (`control` + `policy`). 모션 추종
+정책은 1 PC 에서도 터미널 둘로 띄울 것 -- `control.launch.py` 와 `motion.launch.py`.
+한 런치로 묶지 않은 이유: `local.launch.py` 에 둘을 같이 넣으면 `policy_node` 와
+`motion_node` 가 같은 `joint_targets` 에 목표각을 냄.
 
-| 터미널 | 기계 | 띄울 것 |
+### 1-1. CAN 올리고 노드 둘 띄우기  `[터미널 1]`
+
+```bash
+huphy-can up
+ros2 launch huphy_ros local.launch.py \
+  config:=$HOME/HUPHY/config/robot.yaml \
+  policy:=$HOME/HUPHY/config/policies/walk
+```
+
+| 명령 | 하는 일 |
+|---|---|
+| `huphy-can up` | CAN 채널 canr·canl 을 1 Mbps 로 올림. 재부팅·어댑터 재연결 뒤마다 다시 |
+| `local.launch.py` | 제어 노드(**`OBSERVE` -- 토크 없음**)와 정책 노드(불러만 둠)를 한 번에 띄움. **기록 노드는 안 띄움** |
+
+로그 끝에 `approach 를 기다림` 과 `OBSERVE 로 시작` 이 나오면 된 것임. 모터 설정(호스트
+id)이 어긋나 있으면 여기서 멈춤 -- 아래 [안 될 때](#안-될-때-1).
+
+모션 추종 정책을 돌릴 때는 터미널 둘로 나눔.
+
+```bash
+ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml   # 터미널 1
+ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545   # 터미널 1'
+```
+
+로봇 없이 점검할 때는 `huphy-can up` 대신 가짜 채널을 올리고 `config:=/tmp/robot_vcan.yaml`
+-- [`without_robot.md`](without_robot.md).
+
+### 1-2. 조작 띄우기  `[터미널 2]`
+
+**네 가지 중 하나.** 정책에 맞는 것으로 명령을 줌. 키와 버튼 전부는
+[조작 네 가지](#조작-네-가지)에 있음.
+
+```bash
+# 창 (화면 필요). 1-1 의 policy:= 와 같은 꾸러미
+ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/walk
+
+# 패드 (화면 불필요)
+ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/walk
+
+# 숫자 칸 (디버깅용. 런치가 아니라 run)
+ros2 run huphy_ros cmd_node --ros-args -p policy:=$HOME/HUPHY/config/policies/walk
+
+# 토픽으로 직접
+ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}, angular: {z: 0.0}}'
+```
+
+**무엇을 띄웠느냐에 따라 다음 단계를 키로 함.** 아래 1-4 ~ 1-7 은 그 키가 부르는 것과
+같은 서비스임 -- 키로 하면 거기까지 안 가도 됨.
+
+| 띄운 것 | 토크 (1-4) | 기준 자세 (1-5) | 정책 시작 (1-6) | 멈춤 (1-7) |
+|---|---|---|---|---|
+| 창 | 서비스로 | **R** | **Enter** | **Esc** |
+| 패드 | **View 1초** | **A** | **RB + Menu** | **B** |
+| 숫자 칸 | **e** | **r** | **s** | **Ctrl-C** |
+| 토픽 | 서비스로 | 서비스로 | 서비스로 | 서비스로 |
+
+**창은 토크만 서비스로 넣음** -- 토크가 들어가는 순간이 가장 위험해서 키를 안 뒀음.
+패드는 한 번 눌리는 것으로 안 나가게 1초를 쥐어야 함.
+
+### 1-3. 선택 노드 띄우기  `[터미널 3~6]`
+
+남길 것·볼 것이 있으면 여기서 띄움. **전부 따로 터미널을 씀.**
+
+```bash
+ros2 launch huphy_ros log.launch.py        # 터미널 3. 기록. 정책 시작 전에 띄울 것
+ros2 launch huphy_ros current.launch.py    # 터미널 4. 전류계. 포트가 헷갈리면 port:=/dev/ttyUSB1
+ros2 launch huphy_ros camera.launch.py    # 터미널 5. D455
+ros2 launch huphy_ros view.launch.py      # 터미널 6. RViz
+```
+
+| 런치 | 더 볼 곳 |
+|---|---|
+| `log.launch.py` | [기록 (log_node)](#기록-log_node) -- 파일 경로, 담기는 열, 모터 전류 켜기 |
+| `current.launch.py` | [전류 (current_node)](#전류-current_node) |
+| `camera.launch.py` | [카메라 (D455)](#카메라-d455) -- 인자, 토픽, 확인 |
+| `view.launch.py` | [3D 로 보기 (RViz)](#3d-로-보기-rviz) |
+
+모터 전류·전압·온도까지 남기려면 터미널 1 의 런치에 `extra:=2` 를 붙여 띄움
+([모터 전류·전압·온도](#모터-전류전압온도)).
+
+### 1-4. 토크 넣기  `[터미널 7]`
+
+**로봇을 들거나 테더에 맨 상태에서.** 패드·숫자 칸이면 키로 함 (1-2 의 표).
+
+```bash
+ros2 service call /huphy/enable std_srvs/srv/Trigger
+```
+
+`OBSERVE` -> `CONTROL`. **모터에 힘이 들어감.** 정책이 없는 동안은 감쇠 명령(위치를 안
+붙잡고 빠른 움직임만 막음)으로 버팀. `success: true` 가 나와야 함 -- `false` 면 메시지에
+이유가 있음.
+
+### 1-5. 기준 자세로  `[터미널 7]`
+
+창·패드·숫자 칸이면 키로 함 (1-2 의 표).
+
+```bash
+ros2 service call /huphy/approach std_srvs/srv/Trigger
+```
+
+3초에 걸쳐 정책의 기준 자세로 간 뒤 **그 자세를 붙잡고 기다림.** `stage` 가
+`off -> approach -> ready`. 로봇이 제대로 섰는지 보고 다음으로.
+
+**기준 자세가 정책마다 다름.** 속도 명령 정책은 계약의 기본자세로 가고, 모션 추종
+정책은 **궤적의 시작 프레임 자세**로 감 (`start_frame`, 기본 0). 학습이 그 자세에서
+에피소드를 시작하기 때문임 -- 기본자세로 가면 재생을 누른 순간 기준과 실측이 10~20도
+벌어진 채로 들어감. `motion_node` 로그가 지금 자세에서 몇 도 가는지 적음.
+
+### 1-6. 정책 시작  `[터미널 7]`
+
+창·패드·숫자 칸이면 키로 함 (1-2 의 표).
+
+```bash
+ros2 service call /huphy/start_policy std_srvs/srv/Trigger
+```
+
+신경망으로 바뀜. `stage` 가 `ready -> running`. **`ready` 가 아니면 거절**하고 이유를 줌
+(먼저 approach / 아직 가는 중 n초).
+
+어느 정책인지는 1-1 의 `policy:=` 로 정해짐 -- 바꾸려면 `disable` 후 런치를 다시 띄움
+(제어 노드도 같이 뜨는 런치라서). 지금 불린 것은
+`ros2 topic echo /huphy/policy_status --once` 의 `hardware_id`.
+
+### 1-7. 멈춤 · 토크 끄기  `[터미널 7]`
+
+창·패드·숫자 칸이면 키 하나로 둘을 다 함 (1-2 의 표).
+
+```bash
+ros2 service call /huphy/stop_policy std_srvs/srv/Trigger   # 목표각 중단. 제어 노드는 감쇠로 버팀
+ros2 service call /huphy/disable std_srvs/srv/Trigger       # 감쇠 5초 후 토크 차단
+```
+
+급하면 터미널 1 에서 **Ctrl-C** -- 같은 절차(감쇠 후 차단)를 탐. 다시 돌리려면
+1-4 (`enable`) 부터.
+
+### 1 확인 1. 읽히는지 -- 1-1 뒤, 토크 전에
+
+```bash
+ros2 topic hz   /huphy/joint_states          # 초당 몇 번 오는지. 100 근처. Ctrl-C 로 멈춤
+ros2 topic echo /huphy/joint_states --once   # 관절 각도·속도 한 번
+ros2 topic echo /huphy/gravity --once        # IMU 가 본 중력 방향 한 번
+ros2 topic echo /huphy/loop_status --once    # 제어 루프 상태 (모드, 무응답 수)
+```
+
+`hz` 는 계속 찍고 안 끝남 -- 확인했으면 **Ctrl-C**. `--once` 는 하나 찍고 끝남.
+
+| 보는 것 | 맞는 값 |
+|---|---|
+| 관절 이름 | `right_leg__knee` 꼴, **모터 12개.** 발목은 `ankle_a`/`ankle_b` (`ankle_pitch`/`ankle_roll` 이 보이면 예전 노드임) |
+| 위치 | **라디안.** 무릎 20도면 0.35. 손으로 움직이면 따라 변함 |
+| 중력방향 | 서 있으면 z 가 −1 근처 |
+| `missing_cycles` | 거의 안 늚 |
+
+### 1 확인 2. 토크 없이 정책 출력만 -- 1-1 뒤, 1-4 전에
+
+```bash
+ros2 service call /huphy/approach std_srvs/srv/Trigger       # 기준 자세 목표각 (3초 뒤 ready)
+ros2 service call /huphy/start_policy std_srvs/srv/Trigger   # 정책 켬 -- 제어 노드가 OBSERVE 라 모터는 안 움직임
+ros2 topic hz   /huphy/joint_targets                         # 목표각이 정책 주기(50Hz 근처)로 나오는지. Ctrl-C
+ros2 topic echo /huphy/joint_targets --once                  # −2 ~ 2 rad 면 정상
+ros2 service call /huphy/stop_policy std_srvs/srv/Trigger    # 정책 끔. 이 뒤에 1-4 로
+```
+
+처음 돌리거나 모터·배선을 바꿨으면 토크 넣기 전에 이 둘을 먼저 함.
+
+**여기까지가 로봇을 움직이는 전부임.** [2 PC](#2-pc-로-돌릴-때) 는 읽을 것 없음.
+
+---
+
+## 2 PC 로 돌릴 때
+
+제어 PC(로봇) + 작업 PC(사람 앞). 각 단계 제목의 `[ ]` 가 **치는 PC** 임.
+`ros2 service` · `ros2 topic` 은 네트워크 전체에 통해서 어느 PC 에서 쳐도 되지만, 사람이
+앉은 **작업 PC** 에서 치는 것으로 적음.
+
+| PC | 붙은 것 | 띄우는 노드 |
 |---|---|---|
-| 1 | 모션보드 | `huphy-can up` 후 `ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml` |
-| 2 | 작업 기계 | 속도 명령 정책 `ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/walk` <br> 모션 추종 정책 `ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545` |
-| 3 | 작업 기계 | 조작 하나: 창 `teleop.launch.py policy:=...` / 패드 `gamepad.launch.py policy:=...` / 명령 `ros2 topic pub ...` (A-6). **모션 추종 정책은 패드뿐** -- 창과 명령은 줄 값이 있어야 함 |
-| 4 | 작업 기계 | **기록할 때만** `ros2 launch huphy_ros log.launch.py` -- 정책 시작 전에 |
+| **제어 PC** | CAN 어댑터 (모터) · IMU. 로봇에 실림 | `control_node` -- 모터를 읽고 몲 |
+| **작업 PC** | 사람이 쓰는 화면·패드 | `policy_node` -- 갈 자세를 계산해 제어 PC 로 보냄 |
 
-- **기록은 터미널 4 하나로 끝남.** 1·2 에 붙일 것 없음 -- 기록 노드가 뜨면 두 노드가 알아서
-  기록용 토픽을 내기 시작하고, 안 뜨면 안 냄.
-- 기록 파일은 터미널 4 를 띄운 기계의 `~/HUPHY/ros/logs/policy/`, `.../latency/` 에 생김.
-  `stop_policy` (Esc, 패드 B 포함) 한 번에 한 쌍. 자세한 것은 [기록](#d-기록-log_node).
-- 토크 켜기·기준 자세·정책 시작·멈춤은 런치가 아니라 서비스임 -- A-3 부터.
-- 카메라·3D 뷰어를 쓰면 터미널이 하나씩 더 늘어남 ([C](#c-카메라-d455),
-  [E](#e-3d-로-보기-rviz)).
+두 PC 의 `ROS_DOMAIN_ID` 가 같아야 함 (설치 스크립트가 7 로 넣음). **다르면 에러 없이
+서로 안 보임.**
 
-#### A-1. CAN 올리고 제어 노드 띄우기  `[모션보드]`
+### 띄울 것 한눈에 (2 PC)
+
+터미널을 위에서부터 순서대로 띄움. 1·2·3 은 필수, 4 부터는 선택임.
+
+| 터미널 | PC | 띄울 것 |
+|---|---|---|
+| 1 | 제어 | `huphy-can up` 후 `ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml` |
+| 2 | 작업 | 속도 명령 정책 `ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/walk` <br> 모션 추종 정책 `ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545` |
+| 3 | 작업 | 조작 하나 -- `teleop.launch.py` / `gamepad.launch.py` / `cmd_node` / `ros2 topic pub` |
+| 4 | 작업 | 기록할 때만 `ros2 launch huphy_ros log.launch.py` -- **정책 시작 전에** |
+| 5 | 전류계를 꽂은 쪽 | 전류계를 꽂았을 때만 `ros2 launch huphy_ros current.launch.py` |
+| 6 | 카메라를 꽂은 쪽 | 카메라를 쓸 때만 `ros2 launch huphy_ros camera.launch.py` |
+| 7 | 작업 | 3D 로 볼 때만 `ros2 launch huphy_ros view.launch.py` |
+| 8 | 작업 | 서비스 호출·토픽 확인용 빈 터미널 (2-5 부터) |
+
+- 터미널 2 는 **정책 종류에 따라 런치가 다름** ([정책 고르기](#정책-고르기)). 둘 중
+  하나만 띄울 것.
+- **기록은 터미널 4 하나로 끝남.** 1·2 에 붙일 것 없음 -- 기록 노드가 뜨면 두 노드가
+  알아서 기록용 토픽을 내기 시작하고, 안 뜨면 안 냄.
+- 기록 파일은 터미널 4 를 띄운 PC 의 `~/HUPHY/ros/logs/policy/`, `.../latency/` 에 생김.
+  `stop_policy` (Esc, 패드 B 포함) 한 번에 한 쌍. 자세한 것은 [기록](#기록-log_node).
+- 전류계·카메라는 **꽂힌 PC 에서** 띄움 -- CAN 과 무관해서 어느 쪽이든 됨.
+- 토크 켜기·기준 자세·정책 시작·멈춤은 런치가 아니라 서비스임 -- 2-5 부터. 창·패드·숫자
+  칸을 띄웠으면 그쪽 키로도 됨 (2-3 의 표).
+
+### 2-1. CAN 올리고 제어 노드 띄우기  `[제어 PC, 터미널 1]`
 
 ```bash
 huphy-can up
 ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml
 ```
 
-기록은 여기서 켤 것 없음 -- 작업 기계에서 `log.launch.py` 하나 (위 [띄울 것 한눈에](#띄울-것-한눈에)).
+| 명령 | 하는 일 |
+|---|---|
+| `huphy-can up` | CAN 채널 canr·canl 을 1 Mbps 로 올림. 재부팅·어댑터 재연결 뒤마다 다시 |
+| `control.launch.py` | 모터·IMU 를 100Hz 로 읽어 `joint_states` 로 내보내고, 들어온 목표각으로 모터를 몲. **`OBSERVE` 로 시작 -- 토크 없음** |
 
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `huphy-can up` | CAN 채널 canr·canl 을 1 Mbps 로 올림. 재부팅·어댑터 재연결 뒤마다 다시 | 같음 |
-| `control.launch.py` | 모터·IMU 를 100Hz 로 읽어 `joint_states` 로 내보내고, 들어온 목표각으로 모터를 몲. **`OBSERVE` 로 시작 -- 토크 없음** | `huphy-test --robot watch` 를 띄운 상태 |
+기록은 여기서 켤 것 없음 -- 작업 PC 에서 `log.launch.py` 하나. 모터 전류·전압·온도까지
+남기려면 이 런치에 `extra:=2` 를 붙임 ([모터 전류·전압·온도](#모터-전류전압온도)).
 
 모터 설정(호스트 id)이 어긋나 있으면 여기서 멈춤 -- 아래 [안 될 때](#안-될-때-1).
 
-#### A-2. 정책 노드 띄우기  `[작업 기계]`
+### 2-2. 정책 노드 띄우기  `[작업 PC, 터미널 2]`
 
 **여섯 중 하나만** 침 -- 어느 정책을 돌릴지 고르는 것. 마지막 하나는 런치가 다름.
 
@@ -261,70 +464,177 @@ ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motio
 #   또는 policy:=$HOME/HUPHY/config/policies/motion399
 ```
 
+정책 꾸러미를 불러 두고 제어 PC 의 `joint_states` 를 받기 시작함. **띄우기만 하면
+아무것도 안 냄** (`stage` = `off`).
+
 `motion.launch.py` 는 `motion_node` 를 띄움 (아래 [`motion_node`](#motion_node)).
 단계·서비스는 `policy_node` 와 같고 끝에 `done` 이 하나 더 있음. 명령 토픽
 (`cmd_vel`/`h_star`)은 값으로 안 쓰고 조작 노드가 살아 있는지만 봄.
 
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `policy.launch.py` | 정책 꾸러미를 불러 두고 모션보드의 `joint_states` 를 받기 시작함. **띄우기만 하면 아무것도 안 냄** (`stage` = `off`) | `huphy-run --policy <이름>` 의 불러오기까지 |
+### 2-3. 조작 띄우기  `[작업 PC, 터미널 3]`
 
-`checkpoint:=4500`(스쿼트) / `checkpoint:=37400`(걷기 예전 기본. 지금 기본은 49999) 로 다른 체크포인트,
-안 주면 계약의 기본값 (`huphy-run --checkpoint` 와 같음). `stair_slope` 는 체크포인트가 `99998`
-하나뿐임.
+**네 가지 중 하나.** 정책에 맞는 것으로 명령을 줌. 키와 버튼 전부는
+[조작 네 가지](#조작-네-가지)에 있음.
 
-#### A-3. 토크 넣기  `[작업 기계]`
+```bash
+# 창 (화면 필요. ssh 면 -X). 2-2 의 policy:= 와 같은 꾸러미
+ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/walk
 
-**로봇을 들거나 테더에 맨 상태에서.**
+# 패드 (화면 불필요)
+ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/walk
+
+# 숫자 칸 (디버깅용. 런치가 아니라 run)
+ros2 run huphy_ros cmd_node --ros-args -p policy:=$HOME/HUPHY/config/policies/walk
+
+# 토픽으로 직접
+ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}, angular: {z: 0.0}}'
+```
+
+**모션 추종 정책은 패드뿐임** -- 창과 숫자 칸·토픽은 줄 값이 있어야 함.
+
+**무엇을 띄웠느냐에 따라 다음 단계를 키로 함.** 아래 2-5 ~ 2-8 은 그 키가 부르는 것과
+같은 서비스임 -- 키로 하면 거기까지 안 가도 됨.
+
+| 띄운 것 | 토크 (2-5) | 기준 자세 (2-6) | 정책 시작 (2-7) | 멈춤 (2-8) |
+|---|---|---|---|---|
+| 창 | 서비스로 | **R** | **Enter** | **Esc** |
+| 패드 | **View 1초** | **A** | **RB + Menu** | **B** |
+| 숫자 칸 | **e** | **r** | **s** | **Ctrl-C** |
+| 토픽 | 서비스로 | 서비스로 | 서비스로 | 서비스로 |
+
+**창은 토크만 서비스로 넣음** -- 토크가 들어가는 순간이 가장 위험해서 키를 안 뒀음.
+패드는 한 번 눌리는 것으로 안 나가게 1초를 쥐어야 함.
+
+### 2-4. 선택 노드 띄우기  `[터미널 4~7]`
+
+남길 것·볼 것이 있으면 여기서 띄움. **전부 따로 터미널을 씀.**
+
+```bash
+ros2 launch huphy_ros log.launch.py        # 터미널 4, 작업 PC. 정책 시작 전에 띄울 것
+ros2 launch huphy_ros current.launch.py    # 터미널 5, 전류계를 꽂은 PC
+ros2 launch huphy_ros camera.launch.py     # 터미널 6, 카메라를 꽂은 PC
+ros2 launch huphy_ros view.launch.py       # 터미널 7, 화면이 있는 PC
+```
+
+| 런치 | 더 볼 곳 |
+|---|---|
+| `log.launch.py` | [기록 (log_node)](#기록-log_node) |
+| `current.launch.py` | [전류 (current_node)](#전류-current_node) |
+| `camera.launch.py` | [카메라 (D455)](#카메라-d455) |
+| `view.launch.py` | [3D 로 보기 (RViz)](#3d-로-보기-rviz) |
+
+### 2-5. 토크 넣기  `[작업 PC, 터미널 8]`
+
+**로봇을 들거나 테더에 맨 상태에서.** 패드·숫자 칸이면 키로 함 (2-3 의 표).
 
 ```bash
 ros2 service call /huphy/enable std_srvs/srv/Trigger
 ```
 
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `enable` | 모션보드를 `OBSERVE` -> `CONTROL`. **모터에 힘이 들어감.** 정책이 없는 동안은 감쇠 명령(위치를 안 붙잡고 빠른 움직임만 막음)으로 버팀 | `huphy-run` 을 켠 순간의 토크 넣기 (단, `huphy-run` 은 곧바로 기준 자세로 감) |
+제어 PC 를 `OBSERVE` -> `CONTROL`. **모터에 힘이 들어감.** 정책이 없는 동안은 감쇠
+명령(위치를 안 붙잡고 빠른 움직임만 막음)으로 버팀. `success: true` 가 나와야 함 --
+`false` 면 메시지에 이유가 있음.
 
-`success: true` 가 나와야 함. `false` 면 메시지에 이유가 있음.
+### 2-6. 기준 자세로  `[작업 PC, 터미널 8]`
 
-#### A-4. 기준 자세로  `[작업 기계]`
+창·패드·숫자 칸이면 키로 함 (2-3 의 표).
 
 ```bash
 ros2 service call /huphy/approach std_srvs/srv/Trigger
 ```
 
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `approach` | 3초에 걸쳐 정책의 기준 자세로 간 뒤 **그 자세를 붙잡고 기다림**. `stage` 가 `off -> approach -> ready` | `huphy-run` 이 켜지고 기준 자세로 가서 기다리는 부분 |
-
-로봇이 기준 자세로 제대로 섰는지 보고 다음으로.
+3초에 걸쳐 정책의 기준 자세로 간 뒤 **그 자세를 붙잡고 기다림.** `stage` 가
+`off -> approach -> ready`. 로봇이 제대로 섰는지 보고 다음으로.
 
 **기준 자세가 정책마다 다름.** 속도 명령 정책은 계약의 기본자세로 가고, 모션 추종
 정책은 **궤적의 시작 프레임 자세**로 감 (`start_frame`, 기본 0). 학습이 그 자세에서
-에피소드를 시작하기 때문임 — 기본자세로 가면 재생을 누른 순간 기준과 실측이
-10~20도 벌어진 채로 들어감. `motion_node` 로그가 지금 자세에서 몇 도 가는지 적음.
+에피소드를 시작하기 때문임 -- 기본자세로 가면 재생을 누른 순간 기준과 실측이 10~20도
+벌어진 채로 들어감. `motion_node` 로그가 지금 자세에서 몇 도 가는지 적음.
 
-#### A-5. 정책 시작  `[작업 기계]`
+### 2-7. 정책 시작  `[작업 PC, 터미널 8]`
+
+창·패드·숫자 칸이면 키로 함 (2-3 의 표).
 
 ```bash
 ros2 service call /huphy/start_policy std_srvs/srv/Trigger
 ```
 
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `start_policy` | 신경망으로 바뀜. `stage` 가 `ready -> running`. **`ready` 가 아니면 거절**하고 이유를 줌 (먼저 approach / 아직 가는 중 n초) | **Enter** |
+신경망으로 바뀜. `stage` 가 `ready -> running`. **`ready` 가 아니면 거절**하고 이유를 줌
+(먼저 approach / 아직 가는 중 n초).
 
-어느 정책(걷기/스쿼트)인지는 A-2 에서 띄울 때 정해짐 -- 여기서 고르지 않음. 지금 불린 것은
-`ros2 topic echo /huphy/policy_status --once` 의 `hardware_id`. 바꾸려면 정책 런치를 다시 띄움.
+어느 정책인지는 2-2 에서 정해짐 -- 여기서 고르지 않음. 지금 불린 것은
+`ros2 topic echo /huphy/policy_status --once` 의 `hardware_id`. 바꾸려면 정책 런치를
+다시 띄움.
 
-#### A-6. 명령 주기 (cmd)  `[작업 기계]`
+### 2-8. 멈춤 · 토크 끄기  `[작업 PC, 터미널 8]` · 급하면 `[제어 PC, 터미널 1]`
 
-**방법 넷 -- 창(teleop), 패드(gamepad), 숫자 칸(cmd), 또는 명령.**
+창·패드·숫자 칸이면 키 하나로 둘을 다 함 (2-3 의 표).
 
-창으로 조작 -- `huphy-run --teleop` 과 같은 pygame 창. 화면이 있는 **작업 기계**에서 (ssh 면 `-X`).
-`policy:=` 는 정책 노드에 준 것과 같은 꾸러미.
+```bash
+ros2 service call /huphy/stop_policy std_srvs/srv/Trigger   # 목표각 중단. 제어 PC 는 감쇠로 버팀
+ros2 service call /huphy/disable std_srvs/srv/Trigger       # 감쇠 5초 후 토크 차단
+```
 
-**정책 노드(A-2)에 준 것과 같은 정책**을 줌 -- 그 정책의 명령 키만 생김.
+급하면 **제어 PC** 의 런치 터미널에서 **Ctrl-C** -- 같은 절차(감쇠 후 차단)를 탐. 작업
+PC 의 정책 런치를 끊으면 목표각이 끊겨 제어 PC 가 100ms 뒤 감쇠로 떨어지지만, 토크는
+`disable` 이나 제어 PC Ctrl-C 로 끊어야 함.
+
+다시 돌리려면 2-5 (`enable`) 부터.
+
+### 2 확인 1. 읽히는지  `[작업 PC]` -- 2-1 뒤, 토크 전에
+
+```bash
+ros2 topic hz   /huphy/joint_states          # 초당 몇 번 오는지. 100 근처. Ctrl-C 로 멈춤
+ros2 topic echo /huphy/joint_states --once   # 관절 각도·속도 한 번
+ros2 topic echo /huphy/gravity --once        # IMU 가 본 중력 방향 한 번
+ros2 topic echo /huphy/loop_status --once    # 제어 루프 상태 (모드, 무응답 수)
+```
+
+`hz` 는 **네트워크 너머로** 제 주기가 오는지 보는 것임 -- 작업 PC 에서 칠 것. 계속 찍고
+안 끝나니 확인했으면 **Ctrl-C**.
+
+| 보는 것 | 맞는 값 |
+|---|---|
+| 관절 이름 | `right_leg__knee` 꼴, **모터 12개.** 발목은 `ankle_a`/`ankle_b` (`ankle_pitch`/`ankle_roll` 이 보이면 예전 노드임) |
+| 위치 | **라디안.** 무릎 20도면 0.35. 손으로 움직이면 따라 변함 |
+| 중력방향 | 서 있으면 z 가 −1 근처 |
+| `missing_cycles` | 거의 안 늚 |
+
+아무것도 안 오면 **두 PC 의 `ROS_DOMAIN_ID`** 부터 확인함.
+
+### 2 확인 2. 토크 없이 정책 출력만  `[작업 PC]` -- 2-2 뒤, 2-5 전에
+
+```bash
+ros2 service call /huphy/approach std_srvs/srv/Trigger       # 기준 자세 목표각 (3초 뒤 ready)
+ros2 service call /huphy/start_policy std_srvs/srv/Trigger   # 정책 켬 -- 제어 PC 가 OBSERVE 라 모터는 안 움직임
+ros2 topic hz   /huphy/joint_targets                         # 목표각이 정책 주기(50Hz 근처)로 나오는지. Ctrl-C
+ros2 topic echo /huphy/joint_targets --once                  # −2 ~ 2 rad 면 정상
+ros2 service call /huphy/stop_policy std_srvs/srv/Trigger    # 정책 끔. 이 뒤에 2-5 로
+```
+
+처음 돌리거나 모터·배선을 바꿨으면 토크 넣기 전에 이 둘을 먼저 함.
+
+**여기까지가 로봇을 움직이는 전부임.**
+
+---
+
+## 조작 네 가지
+
+**창(teleop), 패드(gamepad), 숫자 칸(cmd), 토픽.** 하나만 띄울 것 -- 같이 띄우면 같은
+토픽에 둘이 번갈아 써서 내 값과 0 이 섞임.
+
+| | 화면 | 데드맨 | 쓰는 데 |
+|---|---|---|---|
+| 창 | 필요 | 없음 | 책상에서 혼자 볼 때 |
+| 패드 | 불필요 | **RB** | **사람이 로봇을 조작할 때는 이것** |
+| 숫자 칸 | 불필요 (터미널) | 없음 | 값을 정확히 넣는 디버깅·시험 |
+| 토픽 | 불필요 | 없음 | 스크립트·한 값 고정 |
+
+`policy:=` 는 **정책 노드에 준 것과 같은 꾸러미**를 줌 -- 그 정책의 명령 칸만 생김.
+
+### 창 (teleop)
+
+`huphy-run --teleop` 과 같은 pygame 창. 화면이 있는 PC 에서 (ssh 면 `-X`).
 
 ```bash
 # 걷기 -- W/S 앞뒤, A/D 회전
@@ -343,29 +653,28 @@ ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/stair
 ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/squat
 ```
 
-| 창에서 누르는 키 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| W/S · A/D | 걷기 앞뒤 · 회전. 누르는 동안 가속, 떼면 감속해 0 | `--teleop` 의 W/S/A/D |
-| Q/E | 옆걸음 (`vy`). **`newwalk`·`torso_walk` 에만 생김** -- 다른 정책은 그 칸이 없음 | `--teleop` 의 Q/E |
-| ↑/↓ | 스쿼트 높이 | `--teleop` 의 ↑/↓ |
-| Space | 속도 즉시 0 | 같음 |
-| **R** | 기준 자세로 (`approach`). **토크가 켜져 있을 때만** -- 아니면 안 보내고 로그에 "먼저 enable" | (없음 -- `huphy-run` 은 켜자마자 감) |
-| **Enter** | 정책 시작 (`start_policy`). 기준 자세 도착 뒤에만 | Enter |
-| **Esc** · 창 닫기 | 정책 끔 -> 토크 끔 (`stop_policy` -> `disable`), 창도 닫힘 | Esc |
+| 키 | 하는 일 |
+|---|---|
+| W/S · A/D | 걷기 앞뒤 · 회전. 누르는 동안 가속, 떼면 감속해 0 |
+| Q/E | 옆걸음 (`vy`). **`newwalk`·`torso_walk` 에만 생김** -- 다른 정책은 그 칸이 없음 |
+| ↑/↓ | 스쿼트 높이 |
+| Space | 속도 즉시 0 |
+| **R** | 기준 자세로 (`approach`). **토크가 켜져 있을 때만** -- 아니면 안 보내고 로그에 "먼저 enable" |
+| **Enter** | 정책 시작 (`start_policy`). 기준 자세 도착 뒤에만 |
+| **Esc** · 창 닫기 | 정책 끔 -> 토크 끔 (`stop_policy` -> `disable`), 창도 닫힘 |
 
 창 맨 위에 지금 상태가 뜸 -- `Torque OFF` / `R: go to ready pose` / `Moving to ready pose` /
-`Ready. Enter: start policy` / `POLICY RUNNING`. **토크 켜기(`enable`)는 키로 안 함** -- 명령으로
-침. 속도 상한 등은 `max:="vx=0.8" accel:="vx=0.4" decel:="vx=1.5"` (`--max` 등과 같음).
-**상한 기본값은 그 정책이 학습한 범위임** -- `newwalk`·`torso_walk` 은 vx 1.5 · vy 1.0 · wz 1.0,
-`stair_slope` 는 vx 2.0, `walk` 은 계약에 범위가 없어 1.0. 줄일 때만 `max:=` 를 주면 됨.
+`Ready. Enter: start policy` / `POLICY RUNNING`. **토크 켜기(`enable`)는 키로 안 함** --
+서비스로 침.
 
-창을 쓰면 A-4·A-5·A-6 의 명령을 대신함 (enable 만 명령).
+속도 상한 등은 `max:="vx=0.8" accel:="vx=0.4" decel:="vx=1.5"`. **상한 기본값은 그 정책이
+학습한 범위임** -- `newwalk`·`torso_walk` 은 vx 1.5 · vy 1.0 · wz 1.0, `stair_slope` 는
+vx 2.0, `walk` 은 계약에 범위가 없어 1.0. 줄일 때만 `max:=` 를 주면 됨.
 
----
+### 패드 (gamepad)
 
-패드로 조작 -- Xbox 패드. 화면이 필요 없음. 패드를 USB 나 블루투스로 붙이면
-`/dev/input/js0` 가 생기고, 런치가 `joy_node`(ROS 의 `joy` 패키지)와 `gamepad_node` 를 같이 띄움.
-`policy:=` 는 정책 노드에 준 것과 같은 꾸러미.
+Xbox 패드. 화면이 필요 없음. 패드를 USB 나 블루투스로 붙이면 `/dev/input/js0` 가 생기고,
+런치가 `joy_node`(ROS 의 `joy` 패키지)와 `gamepad_node` 를 같이 띄움.
 
 ```bash
 # 걷기 -- 왼쪽 스틱 앞뒤, 십자키 좌우로 회전
@@ -383,18 +692,9 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/stai
 # 스쿼트 -- 십자키 위아래로 높이
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/squat
 
-# 모션 추종 -- 스틱이 할 일이 없음. 버튼만 씀 (아래 설명)
+# 모션 추종 -- 스틱이 할 일이 없음. 버튼만 씀
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/motion545
 ```
-
-**모션 추종 정책은 스틱이 없고 버튼만 씀.** 사람이 줄 명령이 없어서임 -- 따라갈
-궤적이 꾸러미 안에 있음. View·A·RB+Menu·B 는 그대로 되고, RB 는 속도를 내보내는
-데드맨 역할은 없어지지만 "RB 를 쥐고 있어야 시작된다" 는 조건으로 남음.
-
-`cmd_vel` 은 그 경우에도 **0 만 20Hz 로 계속 냄.** 값이 쓰이지 않지만 그것이 패드
-쪽이 살아 있다는 신호임 -- 끊기면 `control_node` 가 감쇠 후 토크를 끊고
-(`stop_on_input_loss`) `motion_node` 가 재생을 멈춤 (`stop_on_cmd_loss`). 안 내면
-패드가 죽어도 로봇이 13초 동안 혼자 돌고 B 를 누를 수단이 없어짐.
 
 | 패드 | 하는 일 |
 |---|---|
@@ -408,27 +708,27 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/moti
 | **B** | 정책 끔 -> 토크 끔 (`stop_policy` -> `disable`). 노드는 계속 돎 -- 다시 View 1초부터. 노드 종료는 Ctrl-C |
 | **View 1초** | 토크 넣기 (`enable`). **1초 계속 눌러야** 한 번 나감 |
 
-**창(teleop)과 다른 점은 `enable` 이 패드에 있다는 것뿐임.** 토크가 들어가는 순간이 가장
-위험해서, 한 번 눌리는 것으로는 안 나가게 `enable_hold_s`(기본 1.0초)를 둠. 정책 시작도
-RB 를 쥐고 있어야 나감 -- 손이 데드맨에 가 있어야 정책이 돈다는 뜻임. 둘 다 버튼이
-**안 눌림 -> 눌림** 으로 바뀐 주기에만 나가므로, Menu 를 누른 채로 RB 를 더하는 것은 안 됨
-(Menu 를 뗐다가 RB 를 먼저 쥐고 다시 누를 것).
+**창과 다른 점은 `enable` 이 패드에 있다는 것뿐임.** 토크가 들어가는 순간이 가장 위험해서,
+한 번 눌리는 것으로는 안 나가게 `enable_hold_s`(기본 1.0초)를 둠. 정책 시작도 RB 를 쥐고
+있어야 나감 -- 손이 데드맨에 가 있어야 정책이 돈다는 뜻임. 둘 다 버튼이 **안 눌림 ->
+눌림** 으로 바뀐 주기에만 나가므로, Menu 를 누른 채로 RB 를 더하는 것은 안 됨 (Menu 를
+뗐다가 RB 를 먼저 쥐고 다시 누를 것).
+
+패드 하나로 토크·기준 자세·시작·명령·멈춤을 다 함.
+
+**모션 추종 정책은 스틱이 없고 버튼만 씀.** 사람이 줄 명령이 없어서임 -- 따라갈 궤적이
+꾸러미 안에 있음. View·A·RB+Menu·B 는 그대로 되고, RB 는 속도를 내보내는 데드맨 역할은
+없어지지만 "RB 를 쥐고 있어야 시작된다" 는 조건으로 남음. `cmd_vel` 은 그 경우에도
+**0 만 20Hz 로 계속 냄** -- 값이 쓰이지 않지만 그것이 패드 쪽이 살아 있다는 신호임.
+끊기면 `control_node` 가 감쇠 후 토크를 끊고 (`stop_on_input_loss`) `motion_node` 가
+재생을 멈춤 (`stop_on_cmd_loss`). 안 내면 패드가 죽어도 로봇이 13초 동안 혼자 돌고 B 를
+누를 수단이 없어짐.
 
 **버튼 번호는 USB 와 블루투스가 다름** -- 같은 View 가 USB 에서는 6번, 블루투스에서는 10번.
 `gamepad_node` 가 첫 `/joy` 의 버튼 수로 배치를 고름 (11개 usb, 16개 bluetooth). 시작 로그에
 `패드 배치 bluetooth (버튼 16개): deadman 7, …` 처럼 찍힘. **모르는 버튼 수면 패드를 통째로
 무시하고 속도 0 만 냄** -- 번호를 모르는 채로 쓰면 엉뚱한 버튼이 토크를 넣음 (블루투스에서
 USB 번호를 쓰면 LB 가 "View" 였음). 고정하려면 `layout:=usb` / `layout:=bluetooth`.
-
-`joy` 패키지는 apt 로 깜: `sudo apt install -y ros-humble-joy` (pip 아님).
-
-패드 입력만 따로 보려면 `python3 tools/gamepad_viewer.py` -- ROS 없이 패드를 직접 읽어 버튼·축의
-번호와 이름(`View`, `RB` 등)을 브라우저에 실시간으로 보여 줌 (`tools/README.md`).
-
-**끊기면 감쇠 후 토크가 꺼짐:** 패드가 끊기거나(`/joy` 가 0.5초 넘게 안 옴 -- 선이 빠짐,
-블루투스 끊김, `joy_node` 가 죽음) `gamepad_node` 가 죽으면(Ctrl-C 포함) 명령 토픽이 끊기고,
-0.5초 뒤 `control_node` 가 감쇠 5초 후 토크를 끊음 (`stop_on_input_loss`). 정책 노드도 정책을 끔.
-속도만 0 으로 두면 B 를 누를 패드가 없어 멈출 수단이 없기 때문임. 다시 쓰려면 View 1초부터.
 
 축·버튼 번호는 드라이버마다 다름 (USB 의 `xpad` 와 블루투스의 `xpadneo` 가 다름). 안 맞으면
 `ros2 topic echo /joy` 로 실제 번호를 보고 덮어씀.
@@ -438,13 +738,21 @@ ros2 launch huphy_ros gamepad.launch.py policy:=... \
   --ros-args -p axis_vx:=1 -p button_deadman:=5
 ```
 
-패드 하나로 A-3·A-4·A-5·A-6·A-7 을 다 함.
+**끊기면 감쇠 후 토크가 꺼짐:** 패드가 끊기거나(`/joy` 가 0.5초 넘게 안 옴 -- 선이 빠짐,
+블루투스 끊김, `joy_node` 가 죽음) `gamepad_node` 가 죽으면(Ctrl-C 포함) 명령 토픽이 끊기고,
+0.5초 뒤 `control_node` 가 감쇠 5초 후 토크를 끊음 (`stop_on_input_loss`). 정책 노드도 정책을 끔.
+속도만 0 으로 두면 B 를 누를 패드가 없어 멈출 수단이 없기 때문임. 다시 쓰려면 View 1초부터.
 
----
+`joy` 패키지는 apt 로 깜: `sudo apt install -y ros-humble-joy` (pip 아님).
 
-숫자 칸으로 조작 -- **디버깅·시험용.** 값을 눈으로 보면서 정확히 넣고 싶을 때. 터미널 안에
-칸을 그리므로 화면도 패드도 필요 없음 (ssh 로도 됨). 터미널 입력이 일의 전부라
-`ros2 launch` 가 아니라 **`ros2 run`** 으로 띄움 -- 런치는 띄운 프로세스에 입력을 넘기지 않음.
+패드 입력만 따로 보려면 `python3 tools/gamepad_viewer.py` -- ROS 없이 패드를 직접 읽어 버튼·축의
+번호와 이름(`View`, `RB` 등)을 브라우저에 실시간으로 보여 줌 (`tools/README.md`).
+
+### 숫자 칸 (cmd_node)
+
+**디버깅·시험용.** 값을 눈으로 보면서 정확히 넣고 싶을 때. 터미널 안에 칸을 그리므로
+화면도 패드도 필요 없음 (ssh 로도 됨). 터미널 입력이 일의 전부라 `ros2 launch` 가 아니라
+**`ros2 run`** 으로 띄움 -- 런치는 띄운 프로세스에 입력을 넘기지 않음.
 
 ```bash
 ros2 run huphy_ros cmd_node --ros-args -p policy:=$HOME/HUPHY/config/policies/newwalk
@@ -486,18 +794,12 @@ ros2 run huphy_ros cmd_node --ros-args -p policy:=$HOME/HUPHY/config/policies/ne
 **정책만 끄고 다시 켜는 키는 없음.** 껐다 켜려면 Ctrl-C 로 끝내고 다시 띄움.
 
 **데드맨이 없음.** 패드는 RB 를 쥔 동안만 속도가 나가지만 타이핑에는 그런 것이 없어서, 손을
-떼도 로봇이 계속 그 명령으로 감. 사람이 로봇을 조작하는 데는 패드를 쓸 것. 그리고 패드·창과
-**같이 띄우면 안 됨** -- 같은 토픽에 둘이 번갈아 써서 내 값과 0 이 섞임.
+떼도 로봇이 계속 그 명령으로 감. 사람이 로봇을 조작하는 데는 패드를 쓸 것.
 
----
+### 토픽으로 직접
 
-명령으로 줄 때는 정책에 맞는 것 **하나**. `pub -r 20` 은 초당 20번 계속 보냄. 안 보내면 걷기는
+정책에 맞는 것 **하나**. `pub -r 20` 은 초당 20번 계속 보냄. 안 보내면 걷기는
 (0, 0) = 제자리, 스쿼트는 시작값 0.8914.
-
-**끊으면:** 0.5초 뒤(`policy_node` 의 `cmd_timeout_s`) **정책이 멈추고 모션보드가 감쇠 후
-토크를 끊음** (`stop_on_cmd_loss`). 보내던 쪽(패드·teleop·`pub -r`)이 죽었는데 정책이 계속
-돌면, 멈춤 버튼도 같이 죽어 멈출 수단이 없어짐. `--once` 로 한 번만 보낼 거면
-`stop_on_cmd_loss:=false` -- 그때는 속도만 0 으로 돌아가고 높이는 마지막 값이 유지됨.
 
 ```bash
 # 걷기: linear.x 앞뒤 (m/s), angular.z 돌기 (rad/s)
@@ -516,342 +818,26 @@ ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist \
 ros2 topic pub -r 20 /huphy/h_star std_msgs/msg/Float64 '{data: 0.80}'
 ```
 
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `topic pub cmd_vel` | 걷기 속도 명령 | `--cmd vx=0.2 wz=0` 또는 `--teleop` 의 W·S·A·D |
-| `topic pub cmd_vel` (newwalk · torso_walk) | `linear.y` 까지 씀 | `--cmd vx=0.2 vy=0.1` 또는 `--teleop` 의 Q·E |
-| `topic pub cmd_vel` (계단·경사) | 전진 속도만. `angular.z` 는 무시됨 | `--cmd vx=0.3` 또는 `--teleop` 의 W·S |
-| `topic pub h_star` | 스쿼트 높이 명령 | `--cmd h_star=0.80` 또는 `--teleop` 의 ↑↓ |
-
-#### A-7. 멈춤 · 토크 끄기  `[작업 기계]` · 급하면 `[모션보드]`
-
-```bash
-ros2 service call /huphy/stop_policy std_srvs/srv/Trigger   # 목표각 중단
-ros2 service call /huphy/disable std_srvs/srv/Trigger       # 감쇠 5초 후 토크 차단
-```
-
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `stop_policy` | 정책이 목표각을 그만 냄(어느 단계에서든). 모션보드는 감쇠로 버팀 | (없음 -- 둘이 한 번에 일어남) |
-| `disable` | 감쇠 5초 후 토크를 끊고 `OBSERVE` 로 | **Ctrl-Q** |
-
-급하면 **모션보드**의 런치 터미널에서 **Ctrl-C** -- 같은 절차(감쇠 후 차단)를 탐. 작업
-기계의 정책 런치를 끊으면 목표각이 끊겨 모션보드가 100ms 뒤 감쇠로 떨어지지만, 토크는
-`disable` 이나 모션보드 Ctrl-C 로 끊어야 함.
-
-다시 돌리려면 A-3 (`enable`) 부터.
-
-#### A 확인 1. 읽히는지  `[작업 기계]` -- A-1 뒤, 토크 전에
-
-```bash
-ros2 topic hz   /huphy/joint_states          # 초당 몇 번 오는지. 100 근처. Ctrl-C 로 멈춤
-ros2 topic echo /huphy/joint_states --once   # 관절 각도·속도 한 번
-ros2 topic echo /huphy/gravity --once        # IMU 가 본 중력 방향 한 번
-ros2 topic echo /huphy/loop_status --once    # 제어 루프 상태 (모드, 무응답 수)
-```
-
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `topic hz joint_states` | 모션보드 상태가 **네트워크 너머로** 제 주기로 오는지 | (없음 -- ROS 만의 확인) |
-| `topic echo joint_states` | 관절 각도·속도 | `watch` 의 실시간 뷰어 숫자 |
-| `topic echo gravity` | IMU 중력방향 | 실시간 뷰어 IMU 그래프 |
-| `topic echo loop_status` | 모드·무응답 수 | 끝에 찍히는 실패 집계 |
-
-`hz` 는 계속 찍고 안 끝남 -- 확인했으면 **Ctrl-C**. `--once` 는 하나 찍고 끝남.
-
-| 보는 것 | 맞는 값 |
-|---|---|
-| 관절 이름 | `right_leg__knee` 꼴, **모터 12개.** 발목은 `ankle_a`/`ankle_b` (기존 레포·정책 계약과 같음. `ankle_pitch`/`ankle_roll` 이 보이면 예전 노드임) |
-| 위치 | **라디안.** 무릎 20도면 0.35. 손으로 움직이면 따라 변함 |
-| 중력방향 | 서 있으면 z 가 −1 근처 |
-| `missing_cycles` | 거의 안 늚 |
-
-#### A 확인 2. 토크 없이 정책 출력만  `[작업 기계]` -- A-2 뒤, A-3 전에
-
-```bash
-ros2 service call /huphy/approach std_srvs/srv/Trigger       # 기준 자세 목표각 (3초 뒤 ready)
-ros2 service call /huphy/start_policy std_srvs/srv/Trigger   # 정책 켬
-ros2 topic hz   /huphy/joint_targets                         # 목표각이 초당 몇 번. Ctrl-C
-ros2 topic echo /huphy/joint_targets --once                  # 목표각 한 번
-ros2 service call /huphy/stop_policy std_srvs/srv/Trigger    # 정책 끔
-```
-
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `approach` -> `start_policy` | 정책이 목표각을 내기 시작. 모션보드가 아직 `OBSERVE` 라 **모터는 안 움직임** | **없음** -- `huphy-run` 은 늘 토크를 넣고 돎 |
-| `topic hz/echo joint_targets` | 목표각이 정책 주기(50Hz 근처)로, −2 ~ 2 rad 안에서 나오는지 | (없음) |
-| `stop_policy` | 정책 끔. 이 뒤에 A-3 으로 | (없음) |
-
-**여기까지가 로봇을 움직이는 전부임.** 더 필요하면 이어서 -- 카메라는
-[C](#c-카메라-d455), 기록은 [D](#d-기록-log_node), 3D 뷰어는 [E](#e-3d-로-보기-rviz).
-A 를 따라왔으면 [B. 한 기계](#b-한-기계) 는 읽을 것 없음.
+**끊으면:** 0.5초 뒤(`policy_node` 의 `cmd_timeout_s`) **정책이 멈추고 제어 노드가 감쇠 후
+토크를 끊음** (`stop_on_cmd_loss`). 보내던 쪽(패드·창·`pub -r`)이 죽었는데 정책이 계속
+돌면, 멈춤 수단도 같이 죽기 때문임. `--once` 로 한 번만 보낼 거면
+`stop_on_cmd_loss:=false` -- 그때는 속도만 0 으로 돌아가고 높이는 마지막 값이 유지됨.
 
 ---
 
-### B. 한 기계
+## 기록 (log_node)
 
-**모든 명령을 CAN·IMU 가 붙은 그 기계 하나에서** 침. 노드 둘을 런치 하나로 같이 띄우는 것만
-다르고, 그 뒤 서비스·토픽은 A 와 같음. 런치 뒤 명령은 새 터미널에서.
-
-**`local.launch.py` 는 속도 명령 정책만 띄움** (`control` + `policy`). 모션 추종
-정책은 한 기계에서도 터미널 둘로 띄울 것 -- `control.launch.py` 와
-`motion.launch.py`. 한 런치로 묶지 않은 이유: `local.launch.py` 에 둘을 같이
-넣으면 `policy_node` 와 `motion_node` 가 같은 `joint_targets` 에 목표각을 냄.
-
-#### 띄울 것 한눈에 (한 기계)
-
-| 터미널 | 띄울 것 |
-|---|---|
-| 1 | `huphy-can up` 후 `ros2 launch huphy_ros local.launch.py config:=$HOME/HUPHY/config/robot.yaml policy:=$HOME/HUPHY/config/policies/walk` |
-| 2 | 조작 하나: 창 `teleop.launch.py policy:=...` / 패드 `gamepad.launch.py policy:=...` / 명령 `ros2 topic pub ...` (B-5) |
-
-- **기록할 때만** 다른 터미널에서 `ros2 launch huphy_ros log.launch.py` -- 정책 시작 전에
-  ([D. 기록](#d-기록-log_node)).
-- 기록 파일은 `~/HUPHY/ros/logs/policy/`, `.../latency/`. `stop_policy` 한 번에 한 쌍.
-- 3D 로 보려면 한 터미널 더 ([E. 3D 로 보기](#e-3d-로-보기-rviz)). 카메라는
-  [C. 카메라](#c-카메라-d455).
-
-#### B-1. CAN 올리고 노드 둘 띄우기
-
-```bash
-huphy-can up
-ros2 launch huphy_ros local.launch.py \
-  config:=$HOME/HUPHY/config/robot.yaml \
-  policy:=$HOME/HUPHY/config/policies/walk
-```
-
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `huphy-can up` | CAN 채널을 1 Mbps 로 올림 | 같음 |
-| `local.launch.py` | 제어 노드(`OBSERVE`, 토크 없음)와 정책 노드(불러만 둠)를 **한 번에** 띄움. 정책은 `policy:=` 로 고름 -- `walk` / `newwalk` / `torso_walk` / `stair_slope` / `squat`. **기록 노드는 안 띄움** | `huphy-test --robot watch` 상태 + `huphy-run --policy <이름>` 의 불러오기 |
-
-로그 끝에 `approach 를 기다림` 과 `OBSERVE 로 시작` 이 나오면 된 것임.
-
-기록은 다른 터미널에서 `ros2 launch huphy_ros log.launch.py` (아래 [기록](#d-기록-log_node)).
-
-로봇 없이 점검할 때는 `huphy-can up` 대신 가짜 채널을 올리고 `config:=/tmp/robot_vcan.yaml`
--- [`without_robot.md`](without_robot.md).
-
-#### B-2. 토크 넣기
-
-**로봇을 들거나 테더에 맨 상태에서.**
-
-```bash
-ros2 service call /huphy/enable std_srvs/srv/Trigger
-```
-
-`OBSERVE` -> `CONTROL`. 정책이 없는 동안은 감쇠로 버팀. `huphy-run` 을 켠 순간의 토크
-넣기에 해당 (단, 기준 자세로는 아직 안 감). `success: true` 가 나와야 함.
-
-#### B-3. 기준 자세로
-
-```bash
-ros2 service call /huphy/approach std_srvs/srv/Trigger       # 3초에 걸쳐 기준 자세로, 도착하면 붙잡고 기다림
-```
-
-`stage` 가 `off -> approach -> ready`. `huphy-run` 이 켜지고 기준 자세에서 기다리는 부분.
-로봇이 제대로 섰는지 보고 다음으로.
-
-#### B-4. 정책 시작
-
-```bash
-ros2 service call /huphy/start_policy std_srvs/srv/Trigger   # ready -> running (= huphy-run 의 Enter)
-```
-
-`ready` 가 아니면 거절하고 이유를 줌. 어느 정책인지는 B-1 의 `policy:=` 로 정해짐 -- 바꾸려면
-`disable` 후 런치를 다시 띄움 (제어 노드도 같이 뜨는 런치라서).
-
-#### B-5. 명령 주기 (cmd)
-
-창으로 -- 같은 기계에 화면이 있으면 (A-6 의 키와 같음. R 기준 자세, Enter 시작, Esc 끔):
-
-```bash
-# B-1 의 policy:= 와 같은 것
-ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/walk   # 걷기 W/S/A/D
-ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope    # 계단·경사 W/S
-ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/squat        # 스쿼트 ↑/↓
-```
-
-패드로 -- A-6 의 패드와 같음 (RB 데드맨, View 1초 토크, A 기준 자세, RB+Menu 시작, B 끔):
-
-```bash
-ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/walk
-```
-
-명령으로 -- 정책에 맞는 것 하나. 끊으면 속도는 0.5초 뒤 0, 높이는 유지.
-
-```bash
-ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist \
-  '{linear: {x: 0.2}, angular: {z: 0.0}}'                      # 걷기 (= --cmd vx=0.2)
-ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist \
-  '{linear: {x: 0.2, y: 0.1}}'                                 # newwalk (= --cmd vx=0.2 vy=0.1)
-ros2 topic pub -r 20 /huphy/cmd_vel geometry_msgs/msg/Twist \
-  '{linear: {x: 0.3}}'                                         # 계단·경사 (= --cmd vx=0.3)
-ros2 topic pub -r 20 /huphy/h_star std_msgs/msg/Float64 '{data: 0.80}'   # 스쿼트 (= --cmd h_star=0.80)
-```
-
-#### B-6. 멈춤 · 토크 끄기
-
-```bash
-ros2 service call /huphy/stop_policy std_srvs/srv/Trigger   # 목표각 중단
-ros2 service call /huphy/disable std_srvs/srv/Trigger       # 감쇠 5초 후 토크 차단 (= Ctrl-Q)
-```
-
-급하면 런치 터미널에서 **Ctrl-C** -- 같은 절차를 탐. 다시 돌리려면 B-2 (`enable`) 부터.
-
-#### B 확인 1. 읽히는지 -- B-1 뒤, 토크 전에
-
-```bash
-ros2 topic hz   /huphy/joint_states          # 100 근처. Ctrl-C
-ros2 topic echo /huphy/joint_states --once   # 관절 각도·속도
-ros2 topic echo /huphy/gravity --once        # 중력 방향
-ros2 topic echo /huphy/loop_status --once    # 모드, 무응답 수
-```
-
-| 명령 | 하는 일 | 기존으로 치면 |
-|---|---|---|
-| `topic hz joint_states` | 상태가 제 주기로 나오는지 | (없음) |
-| `topic echo joint_states` | 관절 각도·속도 | `watch` 의 실시간 뷰어 숫자 |
-| `topic echo gravity` | IMU 중력방향 | 실시간 뷰어 IMU 그래프 |
-| `topic echo loop_status` | 모드·무응답 수 | 끝에 찍히는 실패 집계 |
-
-맞는 값: 이름 `right_leg__knee` 꼴로 모터 12개(발목은 `ankle_a`/`ankle_b`), 위치는 **라디안**(무릎 20도면 0.35), 중력방향 z 가
-−1 근처, `missing_cycles` 가 거의 안 늚.
-
-#### B 확인 2. 토크 없이 정책 출력만 -- B-1 뒤, B-2 전에
-
-```bash
-ros2 service call /huphy/approach std_srvs/srv/Trigger       # 기준 자세 목표각 (3초 뒤 ready)
-ros2 service call /huphy/start_policy std_srvs/srv/Trigger   # 정책 켬 -- 모터는 안 움직임
-ros2 topic hz   /huphy/joint_targets                         # 정책 주기 근처. Ctrl-C
-ros2 topic echo /huphy/joint_targets --once                  # −2 ~ 2 rad 면 정상
-ros2 service call /huphy/stop_policy std_srvs/srv/Trigger    # 정책 끔. 이 뒤에 B-2 로
-```
-
-`huphy-run` 에는 없는 단계임 -- 토크 없이 정책이 무엇을 내는지만 봄.
-
-**여기까지가 로봇을 움직이는 전부임.** 아래 C·D·E 는 터미널을 하나씩 더 쓰는 선택
-사항이고, A 를 따라왔든 B 를 따라왔든 같음.
-
----
-
-### C. 카메라 (D455)
-
-**A·B 와 무관하게 혼자 돎.** 제어·정책 노드가 떠 있든 말든 상관없고, 구독자가 없어도
-토픽을 냄. 카메라를 안 쓰면 이 단락은 건너뜀.
-
-**지금은 카메라가 무엇을 내는지 보는 데까지임.** 깊이를 지형으로 바꿔 정책에
-넣는 노드는 아직 없음 -- 아래 [지형 -- 아직 정하는 중](#지형--아직-정하는-중).
-
-띄우는 노드는 인텔이 만든 `realsense2_camera_node` 임. 우리가 가진 것은
-그걸 우리 설정으로 부르는 런치 파일 하나
-([`camera.launch.py`](huphy_ros/launch/camera.launch.py)) 뿐임.
-
-#### C-1. 띄우기  `[카메라가 꽂힌 기계]`
-
-```bash
-ros2 launch huphy_ros camera.launch.py
-```
-
-**혼자 돎.** `control_node` 나 `policy_node` 가 떠 있든 말든 상관없고, 구독자가
-없어도 그냥 토픽을 냄. 그래서 책상에서 작업 기계에 꽂고 띄워 봐도 됨.
-
-자주 쓰는 인자.
-
-```bash
-# 드라이버가 역투영까지 해서 PointCloud2 로도 냄
-ros2 launch huphy_ros camera.launch.py pointcloud:=true
-
-# 눈으로 보려고 색까지
-ros2 launch huphy_ros camera.launch.py color:=true
-
-# 해상도를 낮춤 ("848x480x30" 도 "848,480,30" 도 됨)
-ros2 launch huphy_ros camera.launch.py depth_profile:=424x240x30
-
-# 드라이버 쪽에서 가로세로 반으로 줄임 (점 수 1/4)
-ros2 launch huphy_ros camera.launch.py decimation:=true
-
-# 카메라가 안 열릴 때 (앞 실행이 비정상 종료한 경우)
-ros2 launch huphy_ros camera.launch.py initial_reset:=true
-```
-
-인자 전체는 런치 파일 맨 위 주석과 `ARGUMENTS` 목록에 있음.
-
-#### C-2. 나오는 토픽
-
-| 토픽 | 타입 | 무엇 |
-|---|---|---|
-| `/huphy/d455/depth/image_rect_raw` | `sensor_msgs/Image` | 깊이. `Z16`, 한 칸이 1mm |
-| `/huphy/d455/depth/camera_info` | `sensor_msgs/CameraInfo` | 초점거리·주점. 역투영에 필요 |
-| `/tf_static` | `tf2_msgs/TFMessage` | 카메라 안 좌표계 관계. 드라이버가 냄 |
-| `/huphy/d455/depth/color/points` | `sensor_msgs/PointCloud2` | `pointcloud:=true` 일 때만 |
-| `/huphy/d455/color/image_raw` | `sensor_msgs/Image` | `color:=true` 일 때만 |
-| `/huphy/d455/imu` | `sensor_msgs/Imu` | `imu:=true` 일 때만. 카메라 내장 IMU |
-
-이름공간을 `/huphy/d455` 로 바꿔 둔 것임 (드라이버 기본값은 `/camera/camera`).
-런치 인자 `namespace:=`, `name:=` 로 바꿀 수 있음.
-
-#### C 확인. 실제로 무엇을 얼마나 내는지
-
-```bash
-ros2 topic list                                              # 토픽이 다 떴는지
-ros2 topic hz   /huphy/d455/depth/image_rect_raw             # 초당 프레임 수. Ctrl-C
-ros2 topic bw   /huphy/d455/depth/image_rect_raw             # 초당 바이트. Ctrl-C
-ros2 topic echo /huphy/d455/depth/camera_info --once         # 초점거리(k[0], k[4])
-ros2 run rqt_image_view rqt_image_view                       # 눈으로 봄
-```
-
-`hz` 와 `bw` 가 **지형 노드를 설계할 때 필요한 숫자**임 -- 얼마나 자주 오는지,
-기계 사이로 보내면 얼마를 먹는지.
-
-#### C 안 될 때
-
-| 증상 | 이유·할 것 |
-|---|---|
-| `Package 'realsense2_camera' not found` | 안 깔림. 위 "D455 설치" |
-| `No RealSense devices were found` | USB 에 안 꽂힘. `lsusb \| grep -i intel` 로 확인 |
-| 열렸다 바로 닫힘 | 앞 실행이 남아 있음. `initial_reset:=true` |
-| 프레임이 뚝뚝 끊김 | USB 2.0 포트에 꽂힘. USB 3 포트(보통 파란색)로 |
-| 깊이가 다 0 | 너무 가까움. D455 최소 거리가 대략 0.5m |
-
-#### 지형 -- 아직 정하는 중
-
-깊이를 정책 입력으로 바꾸는 노드(`terrain_node`)는 **아직 안 만듦.** 만들려면
-학습 쪽에서 다음이 정해져야 함.
-
-- 정책이 지형을 **어떤 모양으로** 받는가 -- 높이 격자인지, 깊이 영상을 학습된
-  인코더에 넣은 벡터인지, 영상 자체인지. 셋이 완전히 다른 노드가 됨
-- **쌓는가** -- 지금 안 보이는 곳을 기억해야 하면 로봇이 공간 어디에 있는지를
-  알아야 함. 그 추정 코드가 지금 우리 레포에 없음. 노드가 하나 더 생김
-- 격자를 쓴다면 **크기·간격·칸의 값·안 보이는 칸의 값**
-- 지형이 **낡았을 때** 무엇을 넣는가. 제어 루프는 멈출 수 없음
-
-값과 무관하게 정해진 것도 있음.
-
-- 지형 처리는 `control_node` 와 **다른 프로세스**여야 함. `control_node` 는
-  100Hz 제어 스레드가 마감을 지키고 있어서 길이를 모르는 일을 같이 둘 수 없음
-- 깊이 영상은 **기계 사이로 건너면 안 됨**. `/huphy/joint_targets` 와 같은 선을
-  다투게 되고, 늦으면 `control_node` 의 `target_stale_ms` 에 걸려 루프가 멈춤.
-  줄이는 일은 카메라가 붙은 기계에서 함
-- 기하 계산은 `src/huphy/` 에 두고 노드는 부르기만 함. `control_node` ·
-  `policy_node` 가 이미 그 구조임
-
----
-
-### D. 기록 (log_node)
-
-**A 는 터미널 4, B 는 터미널 3 에 해당하는 단락임.** 남길 때만 띄우고, **정책을 시작하기
-전에** 띄움 -- 그 전에 흘러간 줄은 못 받음.
+남길 때만 띄우는 노드임. **정책을 시작하기 전에** 띄울 것 -- 그 전에 흘러간 줄은 못 받음.
 
 `huphy-run --log` 이 남기는 JSON 두 파일을 ROS 로 돌릴 때도 남기는 것임. 터미널에 찍히는
 글 메시지는 이것이 아니라 [로그 메시지](#로그-메시지) 쪽임.
 
-#### D-1. 켜는 법
+### 켜는 법
 
 **기록 노드 하나만 띄우면 됨.** 제어·정책 노드는 평소대로 띄우고 따로 켤 것 없음.
 
 ```bash
-ros2 launch huphy_ros log.launch.py      # 아무 기계 (보통 작업 기계)
+ros2 launch huphy_ros log.launch.py      # 아무 PC (보통 작업 PC)
 ```
 
 두 노드는 기록용 토픽(`/huphy/debug/*`)을 **구독자가 있을 때만** 냄 -- 기록 노드가 없으면
@@ -861,14 +847,14 @@ ros2 launch huphy_ros log.launch.py      # 아무 기계 (보통 작업 기계)
 **`log_node` 를 정책 시작 전에 띄울 것.** 그 전에 흘러간 줄은 못 받음. 시작할 때
 어디에 쓸 것인지가 로그에 찍힘.
 
-#### D-2. 나오는 파일
+### 나오는 파일
 
 ```
 $HOME/HUPHY/ros/logs/policy/<월일>_policy_<정책>.json     tools/policy_viewer.html
 $HOME/HUPHY/ros/logs/latency/<월일>_latency_<정책>.json   tools/latency_viewer.html
 ```
 
-`log_node` 를 띄운 기계의 디스크임. `log:=` 로 바꿀 수 있음.
+`log_node` 를 띄운 PC 의 디스크임. `log:=` 로 바꿀 수 있음.
 
 기본값이 **절대경로**인 이유: 상대경로면 런치를 어느 폴더에서 쳤는지에 따라 파일이
 다른 데 생김. `log_node` 자체는 경로를 모름 -- 설치된 노드는
@@ -883,7 +869,7 @@ $HOME/HUPHY/ros/logs/latency/<월일>_latency_<정책>.json   tools/latency_view
 같은 날 같은 정책으로 또 돌리면 `_2`, `_3` 이 붙음. **덮어쓰지 않음.** 두 파일의
 이름을 `log_node` 한 곳에서 지으므로 번호가 같이 올라감.
 
-#### D-3. 무엇이 담기나
+### 무엇이 담기나
 
 `huphy-run --log` 과 **같은 모양임.** 같은 코드가 씀
 (`src/huphy/telemetry/policy_log.py`, `latency_log.py`). 다른 것은 `power/` 열
@@ -897,7 +883,7 @@ $HOME/HUPHY/ros/logs/latency/<월일>_latency_<정책>.json   tools/latency_view
 `run` 칸에 `source: "ros"` 가 들어감 -- `huphy-run` 기록과 한 폴더에 섞여도
 구별됨. 게인 배율은 ROS 에 파라미터가 없어 안 들어감.
 
-#### D-4. 모터 전류·전압·온도
+### 모터 전류·전압·온도
 
 `control.launch.py` 의 `extra` 인자로 켬. 기본값은 0 (끔) 이라 안 켜면 명령이
 그대로임.
@@ -908,10 +894,10 @@ ros2 launch huphy_ros local.launch.py config:=... policy:=... extra:=2
 ```
 
 **`extra` 는 읽기만 켬. 기록 노드를 띄우지 않음.** 파일에 남기려면 다른 터미널에서
-`log.launch.py` 를 정책 시작 전에 띄울 것 (위 [켜는 법](#d-1-켜는-법)).
+`log.launch.py` 를 정책 시작 전에 띄울 것 (위 [켜는 법](#켜는-법)).
 
 ```bash
-ros2 launch huphy_ros log.launch.py      # 터미널 2
+ros2 launch huphy_ros log.launch.py
 ```
 
 값은 **한 주기에 다리마다 보낼 파라미터 읽기 요청 수**임. 전류·전압은 상태 응답
@@ -935,7 +921,7 @@ ros2 launch huphy_ros log.launch.py      # 터미널 2
 파일의 열 이름은 `huphy-run --extra` 와 같음 (`extra/<모터>/iq`, `/temp`, `/vbus`).
 같은 뷰어로 봄. `run` 칸에 `extra` 값이 들어감.
 
-##### 전력 열
+#### 전력 열
 
 `extra` 를 켜면 `log_node` 가 받은 상전류로 구리 손실을 계산해 열을 더 만듦. 따로
 켜는 인자는 없음.
@@ -951,7 +937,7 @@ power/dc_a_lo           DC 전류 하한 합 (A) = 합 / vbus 평균
 
 `R_phase` 는 모델별 사양값임. `control_node` 가 `control_info` 에 모델명
 (`motor_models`, `robot.yaml` 의 `model`) 을 실어 보내고 `log_node` 가 상수로 바꿈
--- 모터가 다른 기계에 있어서 설정 파일을 못 읽음.
+-- 모터가 다른 PC 에 있어서 설정 파일을 못 읽음.
 
 **`dc_a_lo` 는 하한임.** 모터가 DC 전류도 전력도 안 내서(매뉴얼의 읽기 가능 항목이
 네 개뿐임) 구리 손실만 계산함. 기계 출력·철손·인버터 손실·감속기 손실이 빠져 있음
@@ -968,14 +954,14 @@ power/dc_a_lo           DC 전류 하한 합 (A) = 합 / vbus 평균
 파라미터로 켜는 것이라 `log_node` 가 없어도 보냄.** 안 보내려면 `extra:=0` 으로
 띄울 것.
 
-##### 전류 실측 열
+#### 전류 실측 열
 
-전류계를 꽂았으면 `current_node` 를 같이 띄움 (아래 [노드](#3-노드) 3-4).
-`log_node` 가 그 토픽을 받아 열을 더 만듦.
+전류계를 꽂았으면 `current_node` 를 같이 띄움 (아래 [전류 (current_node)](#전류-current_node)).
+`log_node` 가 그 토픽을 받아 열을 더 만듦. **터미널은 따로 씀.**
 
 ```bash
-ros2 launch huphy_ros log.launch.py        # 터미널 2
-ros2 launch huphy_ros current.launch.py    # 터미널 3. 포트가 헷갈리면 port:= 로
+ros2 launch huphy_ros log.launch.py        # 기록
+ros2 launch huphy_ros current.launch.py    # 전류계. 포트가 헷갈리면 port:= 로
 ```
 
 ```
@@ -995,7 +981,7 @@ current/age       그 값이 장비에서 온 뒤 흐른 시간 (ms). 못 받았
 
 `age` 가 따로 있는 이유: 장비 출력 주기가 정책 줄 주기(50Hz)보다 느려 같은 값이 여러
 줄에 반복됨. 없으면 "전류가 안 변함" 과 "장비가 멈춤" 이 구분되지 않음. 이 값은
-`current_node` 가 재서 실어 보낸 것이므로 **그 기계 기준**임 -- 두 기계 시계를 안
+`current_node` 가 재서 실어 보낸 것이므로 **그 PC 기준**임 -- 두 PC 시계를 안
 맞추므로 전달 시간은 안 들어 있음 (`freshness.py` 와 같은 이유).
 
 열은 **첫 `bus_current` 가 왔을 때 생김.** 정책이 도는 중에 `current_node` 를 띄우면
@@ -1004,44 +990,173 @@ current/age       그 값이 장비에서 온 뒤 흐른 시간 (ms). 못 받았
 
 파일의 열 이름은 `huphy-run --current` 와 같음. 같은 뷰어로 봄.
 
-#### D-5. 어느 구간이 담기나
+### 어느 구간이 담기나
 
 `policy_status` 의 단계가 `running` 인 동안만. 접근·대기·감쇠가 빠짐 --
 `huphy-run` 이 맞추는 구간과 같음.
 
 `stop_policy` 한 번이 한 실행임. 그때 두 파일을 씀. Ctrl-C 로 끝내도 남음.
 
-#### D-6. 파일을 쓰는 것이 왜 따로 있나
+### 파일을 쓰는 것이 왜 따로 있나
 
-**기계가 둘임** (결정 13). 두 노드가 각자 쓰면 정책 기록은 작업 기계에, 지연 기록은
-모션보드에 떨어짐.
+**PC 가 둘임** (결정 13). 두 노드가 각자 쓰면 정책 기록은 작업 PC 에, 지연 기록은
+제어 PC 에 떨어짐.
 
 그리고 쓰는 데 **1분 기록이 220~260ms, 5분이면 1.2~1.3초** 걸림 (측정). 두 노드는
 단일 스레드 executor 에서 100Hz·50Hz 타이머를 돌리므로 그 안에서 쓰면 낡음 기준
 60ms/100ms 를 넘겨 감쇠 정지로 번짐 (결정 12). `log_node` 에는 타이머가 없음.
 
-#### D 안 될 때
+### 기록이 안 될 때
 
 | 증상 | 이유·할 것 |
 |---|---|
 | 파일이 안 생김 | `stop_policy` 를 안 불렀거나 `running` 구간이 없었음. `ros2 topic echo /huphy/policy_status --once` 로 단계 확인 |
 | `log_node` 가 "정책 줄 N개를 못 받음" | 정책이 시작한 뒤에 띄웠음. 먼저 띄울 것 |
-| 지연 파일만 안 생김 | 모션보드와 기록 노드 기계가 서로 안 보임 (`ROS_DOMAIN_ID`). `ros2 topic info /huphy/debug/latency` 의 구독자 수 확인 |
+| 지연 파일만 안 생김 | 제어 PC 와 기록 노드 PC 가 서로 안 보임 (`ROS_DOMAIN_ID`). `ros2 topic info /huphy/debug/latency` 의 구독자 수 확인 |
 | 정책 파일만 안 생김 | 정책 노드가 기록 노드를 못 봄. `ros2 topic info /huphy/debug/policy_row` 의 구독자 수 확인 |
 | `loop_status` 의 `latency_pending` 이 계속 큼 | 발행이 밀림. 24 안쪽이 정상. `ros/huphy_ros/huphy_ros/latency_tap.py` 의 `MAX_EVENTS` 를 넘으면 오래된 사건이 버려짐 |
-| `limits` 칸이 빈 파일 | `control_info` 를 못 받았음. `control_node` 가 떠 있는지, 두 기계가 서로 보이는지 확인 |
+| `limits` 칸이 빈 파일 | `control_info` 를 못 받았음. `control_node` 가 떠 있는지, 두 PC 가 서로 보이는지 확인 |
 
 ---
 
-### E. 3D 로 보기 (RViz)
+## 전류 (current_node)
 
-**`control_node` 만 떠 있으면 됨** -- A-1 이나 B-1 까지만 따라와도 보임. 토크도 정책도
-필요 없음.
+전류계(WCM1600)로 **로봇 전체 DC 전류**를 재서 `/huphy/bus_current` 로 20Hz 로 냄.
+제어도 추론도 안 함. `log_node` 와 **같이 띄워야** 기록에 열이 남음
+(`current/total_a`, `current/age` -- [전류 실측 열](#전류-실측-열)).
 
-로봇이 실물 관절각대로 RViz 에서 움직임. **화면이 있는 기계**(보통 작업 기계)에서 띄움.
+```bash
+ros2 launch huphy_ros current.launch.py
+ros2 launch huphy_ros current.launch.py port:=/dev/ttyUSB1   # 포트를 직접 줄 때
+ros2 launch huphy_ros current.launch.py rate_hz:=50
+```
+
+**터미널 하나를 따로 씀.** 다른 런치에 들어 있지 않음 -- 전류계가 없는 실행이
+대부분이고, 없으면 이 노드가 포트를 못 열어 멈춤. 그래도 **로봇은 멈추지 않음**:
+아무것도 제어하지 않고, 제어·정책 노드는 이 토픽을 보지 않음.
+
+**어느 PC 에 꽂아도 됨.** 모터와 달리 CAN 과 무관해서 작업 PC 에 꽂고 이 노드만 그쪽에서
+띄워도 `log_node` 가 받음.
+
+`port` 를 비워 두면 USB 직렬 장치를 찾음. **IMU 도 USB 로 붙어 있으면 반드시 직접 줄
+것** -- 둘 다 FTDI 면 어느 것인지 알 수 없어 노드가 멈춤.
+
+터미널에서 값만 보려면 ROS 없이 `huphy-current` 로도 됨 (평균을 찍어 줌).
+
+---
+
+## 카메라 (D455)
+
+**제어·정책 노드와 무관하게 혼자 돎.** 제어·정책 노드가 떠 있든 말든 상관없고, 구독자가 없어도
+토픽을 냄. 카메라를 안 쓰면 이 단락은 건너뜀.
+
+**지금은 카메라가 무엇을 내는지 보는 데까지임.** 깊이를 지형으로 바꿔 정책에
+넣는 노드는 아직 없음 -- 아래 [지형 -- 아직 정하는 중](#지형--아직-정하는-중).
+
+띄우는 노드는 인텔이 만든 `realsense2_camera_node` 임. 우리가 가진 것은
+그걸 우리 설정으로 부르는 런치 파일 하나
+([`camera.launch.py`](huphy_ros/launch/camera.launch.py)) 뿐임.
+
+### 띄우기  `[카메라를 꽂은 PC]`
+
+```bash
+ros2 launch huphy_ros camera.launch.py
+```
+
+**혼자 돎.** `control_node` 나 `policy_node` 가 떠 있든 말든 상관없고, 구독자가
+없어도 그냥 토픽을 냄. 그래서 책상에서 작업 PC 에 꽂고 띄워 봐도 됨.
+
+자주 쓰는 인자.
+
+```bash
+# 드라이버가 역투영까지 해서 PointCloud2 로도 냄
+ros2 launch huphy_ros camera.launch.py pointcloud:=true
+
+# 눈으로 보려고 색까지
+ros2 launch huphy_ros camera.launch.py color:=true
+
+# 해상도를 낮춤 ("848x480x30" 도 "848,480,30" 도 됨)
+ros2 launch huphy_ros camera.launch.py depth_profile:=424x240x30
+
+# 드라이버 쪽에서 가로세로 반으로 줄임 (점 수 1/4)
+ros2 launch huphy_ros camera.launch.py decimation:=true
+
+# 카메라가 안 열릴 때 (앞 실행이 비정상 종료한 경우)
+ros2 launch huphy_ros camera.launch.py initial_reset:=true
+```
+
+인자 전체는 런치 파일 맨 위 주석과 `ARGUMENTS` 목록에 있음.
+
+### 나오는 토픽
+
+| 토픽 | 타입 | 무엇 |
+|---|---|---|
+| `/huphy/d455/depth/image_rect_raw` | `sensor_msgs/Image` | 깊이. `Z16`, 한 칸이 1mm |
+| `/huphy/d455/depth/camera_info` | `sensor_msgs/CameraInfo` | 초점거리·주점. 역투영에 필요 |
+| `/tf_static` | `tf2_msgs/TFMessage` | 카메라 안 좌표계 관계. 드라이버가 냄 |
+| `/huphy/d455/depth/color/points` | `sensor_msgs/PointCloud2` | `pointcloud:=true` 일 때만 |
+| `/huphy/d455/color/image_raw` | `sensor_msgs/Image` | `color:=true` 일 때만 |
+| `/huphy/d455/imu` | `sensor_msgs/Imu` | `imu:=true` 일 때만. 카메라 내장 IMU |
+
+이름공간을 `/huphy/d455` 로 바꿔 둔 것임 (드라이버 기본값은 `/camera/camera`).
+런치 인자 `namespace:=`, `name:=` 로 바꿀 수 있음.
+
+### 확인 -- 실제로 무엇을 얼마나 내는지
+
+```bash
+ros2 topic list                                              # 토픽이 다 떴는지
+ros2 topic hz   /huphy/d455/depth/image_rect_raw             # 초당 프레임 수. Ctrl-C
+ros2 topic bw   /huphy/d455/depth/image_rect_raw             # 초당 바이트. Ctrl-C
+ros2 topic echo /huphy/d455/depth/camera_info --once         # 초점거리(k[0], k[4])
+ros2 run rqt_image_view rqt_image_view                       # 눈으로 봄
+```
+
+`hz` 와 `bw` 가 **지형 노드를 설계할 때 필요한 숫자**임 -- 얼마나 자주 오는지,
+PC 사이로 보내면 얼마를 먹는지.
+
+### 카메라가 안 될 때
+
+| 증상 | 이유·할 것 |
+|---|---|
+| `Package 'realsense2_camera' not found` | 안 깔림. 위 "D455 설치" |
+| `No RealSense devices were found` | USB 에 안 꽂힘. `lsusb \| grep -i intel` 로 확인 |
+| 열렸다 바로 닫힘 | 앞 실행이 남아 있음. `initial_reset:=true` |
+| 프레임이 뚝뚝 끊김 | USB 2.0 포트에 꽂힘. USB 3 포트(보통 파란색)로 |
+| 깊이가 다 0 | 너무 가까움. D455 최소 거리가 대략 0.5m |
+
+### 지형 -- 아직 정하는 중
+
+깊이를 정책 입력으로 바꾸는 노드(`terrain_node`)는 **아직 안 만듦.** 만들려면
+학습 쪽에서 다음이 정해져야 함.
+
+- 정책이 지형을 **어떤 모양으로** 받는가 -- 높이 격자인지, 깊이 영상을 학습된
+  인코더에 넣은 벡터인지, 영상 자체인지. 셋이 완전히 다른 노드가 됨
+- **쌓는가** -- 지금 안 보이는 곳을 기억해야 하면 로봇이 공간 어디에 있는지를
+  알아야 함. 그 추정 코드가 지금 우리 레포에 없음. 노드가 하나 더 생김
+- 격자를 쓴다면 **크기·간격·칸의 값·안 보이는 칸의 값**
+- 지형이 **낡았을 때** 무엇을 넣는가. 제어 루프는 멈출 수 없음
+
+값과 무관하게 정해진 것도 있음.
+
+- 지형 처리는 `control_node` 와 **다른 프로세스**여야 함. `control_node` 는
+  100Hz 제어 스레드가 마감을 지키고 있어서 길이를 모르는 일을 같이 둘 수 없음
+- 깊이 영상은 **PC 사이로 건너면 안 됨**. `/huphy/joint_targets` 와 같은 선을
+  다투게 되고, 늦으면 `control_node` 의 `target_stale_ms` 에 걸려 루프가 멈춤.
+  줄이는 일은 카메라가 붙은 PC 에서 함
+- 기하 계산은 `src/huphy/` 에 두고 노드는 부르기만 함. `control_node` ·
+  `policy_node` 가 이미 그 구조임
+
+---
+
+## 3D 로 보기 (RViz)
+
+**`control_node` 만 떠 있으면 됨** -- 제어 노드를 띄운 데까지만 따라와도 보임. 토크도
+정책도 필요 없음.
+
+로봇이 실물 관절각대로 RViz 에서 움직임. **화면이 있는 PC**(2 PC 면 보통 작업 PC)에서 띄움.
 `control_node` 가 떠 있으면 됨 -- OBSERVE 면 충분하니 토크 없이 손으로 다리를 움직여 봄.
 
-처음 한 번 (화면 있는 기계):
+처음 한 번 (화면 있는 PC):
 
 ```bash
 sudo apt install ros-humble-rviz2
@@ -1055,7 +1170,7 @@ ros2 launch huphy_ros view.launch.py
 |---|---|
 | 몸통이 공중에 고정, 다리만 움직임 | 정상. 몸통 위치·자세를 추정하는 것이 없어 `world -> base_link` 를 0 으로 박음 |
 | 막대 끝이 발에서 떨어짐 | 크랭크각이 모델 범위 밖이라 못 풀었음. launch 화면에 `발목 링키지를 못 풂` 경고가 뜨고 직전 자세로 그림 |
-| 로봇이 아예 안 움직임 | `ros2 topic hz /huphy/joint_states` 부터. 두 기계면 `ROS_DOMAIN_ID` 확인 |
+| 로봇이 아예 안 움직임 | `ros2 topic hz /huphy/joint_states` 부터. 2 PC 면 `ROS_DOMAIN_ID` 확인 |
 | 한 관절만 안 움직임 | URDF 관절 이름이 다름. robot_state_publisher 는 **모르는 이름을 경고 없이 버림** |
 | 실물과 반대로 돎 | 0점·방향이 학습 모델과 다름 -- 캘리브레이션 문제 (`config/README.md`) |
 | 반투명 로봇이 하나 더 겹쳐 있음 | 목표 자세 (아래). `target:=false` 로 안 띄움 |
@@ -1114,7 +1229,7 @@ ros/install.sh      # 새 파일을 설치 폴더에 넣음
 | `input_timeout_ms` | 500.0 | 조작 노드(패드·teleop)의 명령 토픽(`cmd_vel`/`h_star`)이 이보다 끊기면 CONTROL 을 멈춤 -> 감쇠 5초 후 토크 끔 |
 | `stop_on_input_loss` | true | 위를 켜고 끔. 명령 토픽을 한 번도 안 받았으면(조작 노드 없이 씀) 걸리지 않음. `enable` 때마다 새로 셈 |
 | `allow_uncalibrated` | false | 실측 전에도 토크를 넣음 |
-| `extra` | 0 | 한 주기에 다리마다 보낼 파라미터 읽기 요청 수. 0 이면 전류·전압을 안 읽고 `motor_extra` 토픽도 안 냄. `burst` 에서만 됨 (아래 [모터 전류·전압·온도](#d-4-모터-전류전압온도)) |
+| `extra` | 0 | 한 주기에 다리마다 보낼 파라미터 읽기 요청 수. 0 이면 전류·전압을 안 읽고 `motor_extra` 토픽도 안 냄. `burst` 에서만 됨 (아래 [모터 전류·전압·온도](#모터-전류전압온도)) |
 
 ### `policy_node`
 
@@ -1126,7 +1241,7 @@ ros/install.sh      # 새 파일을 설치 폴더에 넣음
 | `state_stale_ms` | 60.0 | 상태가 이보다 낡으면 목표각을 안 냄 |
 | `approach_s` | 3.0 | 기준 자세로 옮기는 시간 |
 | `cmd_timeout_s` | 0.5 | 속도 명령(`cmd_vel`)이 이만큼 안 오면 속도를 0 으로. 높이는 유지 |
-| `stop_on_cmd_loss` | true | 명령 토픽(`cmd_vel`/`h_star`)을 받다가 `cmd_timeout_s` 넘게 끊기면 **정책을 멈춤** -> 모션보드가 감쇠 후 토크 끔. 조작 노드(패드·teleop)가 죽었을 때 멈출 수단이 없어지는 것을 막음 |
+| `stop_on_cmd_loss` | true | 명령 토픽(`cmd_vel`/`h_star`)을 받다가 `cmd_timeout_s` 넘게 끊기면 **정책을 멈춤** -> 제어 노드가 감쇠 후 토크 끔. 조작 노드(패드·teleop)가 죽었을 때 멈출 수단이 없어지는 것을 막음 |
 
 ### `motion_node`
 
@@ -1143,7 +1258,7 @@ ros/install.sh      # 새 파일을 설치 폴더에 넣음
 | `start_frame` | 0 | 기준 궤적의 몇 번째 프레임부터 재생할지 |
 
 | `cmd_timeout_s` | 0.5 | 명령 토픽이 이만큼 안 오면 조작 노드가 죽은 것으로 봄 |
-| `stop_on_cmd_loss` | true | 그때 **재생을 멈춤** -> 모션보드가 감쇠 후 토크 끔 |
+| `stop_on_cmd_loss` | true | 그때 **재생을 멈춤** -> 제어 노드가 감쇠 후 토크 끔 |
 
 **명령 토픽은 값으로 안 쓰고 생존 신호로만 씀.** 사람이 줄 명령이 없지만
 `cmd_vel`·`h_star` 를 구독해 **도착 시각만** 봄. `gamepad_node` 가 명령 없는
@@ -1163,7 +1278,7 @@ off -> approach -> ready -> running -> done
 ```
 
 `done` 은 마지막 프레임까지 재생한 뒤임. **마지막 목표각을 계속 냄** -- 지금 궤적은
-쪼그려 앉은 자세로 끝나서 목표각을 끊으면 모션보드가 100ms 뒤 감쇠, 5초 뒤 토크를
+쪼그려 앉은 자세로 끝나서 목표각을 끊으면 제어 노드가 100ms 뒤 감쇠, 5초 뒤 토크를
 끊어 주저앉음. `done` 에서 `approach` 를 부르면 기본자세로 돌아옴.
 
 되돌려 반복하지 않음 -- 첫 프레임과 끝 프레임의 관절차가 최대 37.6도임.
@@ -1227,7 +1342,7 @@ off -> approach -> ready -> running -> done
 |---|---|
 | launch 를 띄운 터미널 | 그대로 찍힘 |
 | 지난 실행 | `~/.ros/log/` 아래 실행마다 폴더 하나 |
-| 두 기계 로그를 한곳에서, 레벨·노드로 걸러서 | `ros2 run rqt_console rqt_console` (`/rosout` 을 봄. 처음 한 번 `sudo apt install ros-humble-rqt-console`) |
+| 두 PC 로그를 한곳에서, 레벨·노드로 걸러서 | `ros2 run rqt_console rqt_console` (`/rosout` 을 봄. 처음 한 번 `sudo apt install ros-humble-rqt-console`) |
 | 화면 없이 | `ros2 topic echo /rosout` |
 
 **자세히 보기 (DEBUG)** — 노드 이름을 붙여서 줄 것. 그냥 `debug` 를 주면 ROS 내부
@@ -1299,13 +1414,13 @@ PYTHONPATH=ros/huphy_ros:src python3 -m pytest tests/test_ros_cmd.py -q
 | 4 | 사람이 보내는 것: 속도 명령(`vx`, `wz`) / 시작·정지·토크 / 관절 목표각 직접 |
 | 5 | **정책 교체 없음.** 다른 정책은 `policy:=` 를 바꿔 노드 재시작 |
 | 6 | 추론은 **타이머**, 주기는 정책 계약을 따름 (지금 둘 다 50Hz). 상태가 낡으면 목표각을 안 내보냄 |
-| 7 | IMU 는 **모션보드**에 붙음. 관절 상태와 같이 네트워크를 건너감 |
+| 7 | IMU 는 **제어 PC** 에 붙음. 관절 상태와 같이 네트워크를 건너감 |
 | 8 | `/huphy/joint_targets` **하나**를 정책과 pose 가 같이 씀. 중재 없음 |
-| 9 | 기계 간 **시계 동기 없음.** 각 노드가 자기 시계로 도착 간격만 봄 |
+| 9 | PC 간 **시계 동기 없음.** 각 노드가 자기 시계로 도착 간격만 봄 |
 | 10 | 상태 발행 주기는 파라미터, **기본 100Hz** |
-| 11 | 제어 토픽은 **표준 메시지**만. 기록 토픽 4개만 직접 정의 (`huphy_ros_interfaces`) — 아래 [기록](#d-기록-log_node) |
+| 11 | 제어 토픽은 **표준 메시지**만. 기록 토픽 4개만 직접 정의 (`huphy_ros_interfaces`) — 아래 [기록](#기록-log_node) |
 | 12 | 낡음 기준 **60ms / 100ms**, 통신두절 5주기 |
-| 13 | **기계 둘.** 모션보드에 `control_node`, 작업 기계에 `policy_node` 와 사람 |
+| 13 | **PC 둘.** 제어 PC 에 `control_node`, 작업 PC 에 `policy_node` 와 사람 |
 
 정책은 꾸러미 폴더 하나임 (`config/policies/<이름>/deploy_contract.json` + `.pt`).
 `policy_node` 는 [`control/deploy.py`](../src/huphy/control/deploy.py) 로 그 계약을
@@ -1347,7 +1462,7 @@ PYTHONPATH=ros/huphy_ros:src python3 -m pytest tests/test_ros_cmd.py -q
 ## 2. 전체 그림
 
 ```
-        모션보드  (로봇에 붙음)                    작업 기계
+        제어 PC  (로봇에 붙음)                     작업 PC
  ┌──────────────────────────┐          ┌──────────────────────────┐
  │ control_node             │          │ policy_node              │
  │                          │          │                          │
@@ -1379,18 +1494,18 @@ PYTHONPATH=ros/huphy_ros:src python3 -m pytest tests/test_ros_cmd.py -q
 ### 네트워크를 타는 것과 안 타는 것
 
 ```
-탐         joint_states  imu  gravity      100Hz   모션 -> 작업
-           joint_targets                    50Hz   작업 -> 모션
-           loop_status                       5Hz   모션 -> 작업
-           enable  disable                   사람  작업 -> 모션
+탐         joint_states  imu  gravity      100Hz   제어 -> 작업
+           joint_targets                    50Hz   작업 -> 제어
+           loop_status                       5Hz   제어 -> 작업
+           enable  disable                   사람  작업 -> 제어
 
-안 탐      CAN 프레임                            모션보드 안
-           시리얼 IMU 읽기                        모션보드 안
-           가드·통신두절 판정                     모션보드 안
-           신경망 추론                            작업 기계 안
-           q(t-1) 보관                            작업 기계 안
-           cmd_vel                               작업 기계 안
-           approach / start_policy / stop_policy 작업 기계 안
+안 탐      CAN 프레임                            제어 PC 안
+           시리얼 IMU 읽기                        제어 PC 안
+           가드·통신두절 판정                     제어 PC 안
+           신경망 추론                            작업 PC 안
+           q(t-1) 보관                            작업 PC 안
+           cmd_vel                               작업 PC 안
+           approach / start_policy / stop_policy 작업 PC 안
 ```
 
 ### 한 주기에 값이 지나는 길
@@ -1443,7 +1558,7 @@ policy_node
 
 ## 3. 노드
 
-### 3-1. `control_node` — 모션보드
+### 3-1. `control_node` — 제어 PC
 
 ```
 하는 일   ControlLoop 를 자기 스레드에서 돌림. CAN 송수신. IMU 읽기
@@ -1462,7 +1577,7 @@ policy_node
 
 **정책을 모름.** 목표각을 누가 보냈는지도 모름 (결정 8).
 
-### 3-2. `policy_node` — 작업 기계
+### 3-2. `policy_node` — 작업 PC
 
 ```
 하는 일   .pt 를 읽어 추론. 관찰 44칸 조립, q(t-1) 보관, 행동 -> 목표각
@@ -1478,7 +1593,7 @@ policy_node
 
 **CAN 을 모름.** 모터가 몇 개인지, id 가 뭔지 모름.
 
-### 3-3. `log_node` — 아무 기계 (선택)
+### 3-3. `log_node` — 아무 PC (선택)
 
 ```
 하는 일   토픽을 받아 huphy-run --log 과 같은 JSON 두 파일을 씀. 제어도 추론도 안 함
@@ -1493,9 +1608,9 @@ policy_node
 `*Info` 토픽으로 옴 (`transient_local` 이라 늦게 띄워도 받음). 모델명은 전력 열의
 상저항을 가르는 데 씀 (`ControlInfo.motor_models`).
 
-따로 있는 이유와 파일 경로는 위 [기록](#d-기록-log_node).
+따로 있는 이유와 파일 경로는 위 [기록](#기록-log_node).
 
-### 3-4. `current_node` — 전류계를 꽂은 기계 (선택)
+### 3-4. `current_node` — 전류계를 꽂은 PC (선택)
 
 ```
 하는 일   전류계(WCM1600)로 로봇 전체 DC 전류를 재서 냄. 제어도 추론도 안 함
@@ -1513,7 +1628,7 @@ ros2 launch huphy_ros current.launch.py port:=/dev/ttyUSB1
 포트를 못 열어 멈춤. 그래도 **로봇은 멈추지 않음**: 이 노드는 아무것도 제어하지
 않고, 제어·정책 노드는 이 토픽을 보지 않음.
 
-**어느 기계에 꽂아도 됨.** 모터와 달리 CAN 과 무관해서 작업 기계에 꽂고 이 노드만
+**어느 PC 에 꽂아도 됨.** 모터와 달리 CAN 과 무관해서 작업 PC 에 꽂고 이 노드만
 그쪽에서 띄워도 `log_node` 가 받음 (결정 13).
 
 `control_node` 에 넣지 않은 이유는 둘임. 안 꽂혀 있을 때마다 그 노드가 포트를
@@ -1522,11 +1637,11 @@ ros2 launch huphy_ros current.launch.py port:=/dev/ttyUSB1
 프로세스에 둘 이유가 없음.
 
 이 값은 `power/dc_a_lo`(모터 상전류로 계산한 하한)와 **같아질 수 없음.** 위
-[기록](#d-기록-log_node) 의 전류 실측 열 절.
+[기록](#기록-log_node) 의 전류 실측 열 절.
 
 ### 3-5. 사람이 치는 것
 
-노드를 안 만듦. `policy_node` 와 **같은 기계**에서 기성 도구로 함.
+노드를 안 만듦. `policy_node` 와 **같은 PC** 에서 기성 도구로 함.
 
 ```
 ros2 service call /huphy/enable std_srvs/srv/Trigger
@@ -1563,7 +1678,7 @@ rqt_plot /huphy/joint_states/position[3]
 
 `policy_row` · `latency` · `motor_extra` 는 구독자(`log_node`)가 있을 때만 나감.
 `bus_current` 는 구독자와 무관하게 나감 -- `current_node` 를 띄운 것 자체가 "지금
-재겠다" 는 뜻임. 쓰는 쪽은 `log_node` 하나임 -- 아래 [기록](#d-기록-log_node).
+재겠다" 는 뜻임. 쓰는 쪽은 `log_node` 하나임 -- 아래 [기록](#기록-log_node).
 
 ### 4-0. 기록용 토픽만 직접 정의한 이유
 
@@ -1682,7 +1797,7 @@ control_node 가 목표각을 100ms 넘게 못 받음
 계속 읽힘.** 다시 돌리려면 `enable` → `approach` → `start_policy`.
 
 `enable` 직후 목표각이 **아직 한 번도 안 왔으면** 이 판정을 안 함 — 그 동안은 감쇠 명령을 보냄
-(실행 A-3 / B-2).
+(실행 1-4 / 2-5 의 `enable`).
 
 `100 > 60` 이므로 순서가 뒤바뀌지 않음. 정책이 먼저 멈추고, 그 뒤에 제어가 멈춤.
 
@@ -1696,7 +1811,7 @@ control_node 가 목표각을 100ms 넘게 못 받음
 
 ### 6-3. 시계
 
-기계 간 시계를 안 맞춤 (결정 9). 각 노드가 **자기 시계로 마지막 수신 이후 흐른
+PC 간 시계를 안 맞춤 (결정 9). 각 노드가 **자기 시계로 마지막 수신 이후 흐른
 시간**만 봄. 편도 지연은 알 수 없고, 끊겼는지는 알 수 있음.
 
 메시지의 `header.stamp` 는 **채워서 보내되 나이 판정에는 안 씀.** 기록(`ros2 bag`)과
@@ -1740,7 +1855,7 @@ control_node 가 목표각을 100ms 넘게 못 받음
 
 앞의 둘이 `rclpy` 를 안 쓰는 것이 의도임. 거기 있는 판단(단위, 이름, 낡음)이 틀리면
 로봇이 잘못 움직이는데 **틀려도 길이와 자릿수가 그대로라 코드로는 안 잡힘.** ROS 가
-없는 기계에서 테스트가 돌아야 고정해 둘 수 있음.
+없는 PC 에서 테스트가 돌아야 고정해 둘 수 있음.
 
 ### 8-2. `convert.py`
 
@@ -1825,7 +1940,7 @@ Latest()
 로봇이 제대로 섰는지 보고 시작할 틈이 없음. `huphy-run` 도 기준 자세에서 Enter 를 기다림.
 
 접근을 여기서 하는 이유 (결정 3): 기준 자세(계약의 행동 오프셋,
-`DeployPolicy.default_pose()`)를 아는 쪽이 여기뿐임. 모션보드에도 두면 같은 값이 두
+`DeployPolicy.default_pose()`)를 아는 쪽이 여기뿐임. 제어 PC 에도 두면 같은 값이 두
 군데가 됨.
 
 **`DeployPolicy.motion()` 대신 `Runner` 를 직접 들고 있음.** 명령이 토픽으로 매 주기
@@ -1848,7 +1963,7 @@ targets = self.runner.step(observation, imu_state)     # 20ms 타이머
 `ros/` 는 `huphy` 를 **라이브러리로 씀.** 지켜야 하는 것이 둘임.
 
 1. **`src/huphy/` 가 ROS 없이 그대로 돌아야 함.** `rclpy` 를 import 하지 않고,
-   `package.xml` 을 붙이지 않고, `tests/` 가 ROS 없는 기계에서 돎
+   `package.xml` 을 붙이지 않고, `tests/` 가 ROS 없는 PC 에서 돎
 2. **`ros/` 를 새 레포로 분리했을 때 `huphy` 를 import 해서 그대로 쓸 수 있어야 함.**
    `huphy` 의 공개 API 만 쓰고, `sys.path` 를 건드리지 않고, 레포 안에 있다는 것을
    전제하지 않음
@@ -1872,7 +1987,7 @@ targets = self.runner.step(observation, imu_state)     # 20ms 타이머
 | 어디 | 무엇 | 왜 |
 |---|---|---|
 | `control/deploy.py` | `Runner.last_vector` | 모델에 넣은 관찰 벡터. `last_action` 은 이미 있었음. 모델을 감싸지 않고 읽으려는 것 |
-| `telemetry/policy_log.py` | `add_row(...)`, 생성자 `limits=`·`extra_motors=`·`power_motors=`·`current=` | 완성된 줄을 넣음. `limits` 는 로봇 객체 없이 받음 (모터가 다른 기계에 있음). 두 `*_motors` 는 열을 미리 박음 -- 첫 정책 줄이 첫 `MotorExtra` 보다 먼저 올 수 있음 |
+| `telemetry/policy_log.py` | `add_row(...)`, 생성자 `limits=`·`extra_motors=`·`power_motors=`·`current=` | 완성된 줄을 넣음. `limits` 는 로봇 객체 없이 받음 (모터가 다른 PC 에 있음). 두 `*_motors` 는 열을 미리 박음 -- 첫 정책 줄이 첫 `MotorExtra` 보다 먼저 올 수 있음 |
 | `telemetry/power.py` | 새 모듈 | 받은 상전류로 구리 손실. `huphy-run` 쪽은 안 씀 (모델별 상저항을 꺼내는 길이 없음). 전류계 실측 열 이름(`CURRENT_COLUMNS`)도 여기 -- 계산값과 나란히 적어 두려는 것 |
 | `telemetry/latency_log.py` | `set_joints`·`note_sent`·`add_sample` | 버스 없이 사건을 넣음. `_BusSink` 도 이 셋을 거쳐 가게 바꿈 |
 
@@ -1890,7 +2005,7 @@ targets = self.runner.step(observation, imu_state)     # 20ms 타이머
 `pyproject.toml` 만 있음. 둘을 같이 두면 `pip install -e .` 과 `colcon build` 가
 다른 경로로 설치해서 어느 쪽이 import 되는지가 환경에 달라짐.
 
-**ROS 없이 못 돌게 됨.** 지금 `src/huphy/` 와 `tests/` 가 ROS 없는 기계에서 돎.
+**ROS 없이 못 돌게 됨.** 지금 `src/huphy/` 와 `tests/` 가 ROS 없는 PC 에서 돎.
 `package.xml` 을 붙이면 그 전제가 흐려짐.
 
 `rosdep` 은 apt 패키지와 몇몇 pip 패키지만 알아서 `huphy` 를 `package.xml` 에 적을
@@ -1925,9 +2040,9 @@ targets = self.runner.step(observation, imu_state)     # 20ms 타이머
 
 ## 11. 센서를 붙일 때
 
-카메라·라이다를 **모션보드에 붙이지 않음.** 거기는 CAN 과 100Hz 제어뿐임.
+카메라·라이다를 **제어 PC 에 붙이지 않음.** 거기는 CAN 과 100Hz 제어뿐임.
 
-그러면 작업 기계에 붙게 되는데, **거기가 정책이 도는 기계임** (결정 13). 그래서
+그러면 작업 PC 에 붙게 되는데, **거기가 정책이 도는 PC 임** (결정 13). 그래서
 막아야 할 것이 제어가 아니라 **정책**임.
 
 | 무엇이 다투나 | 왜 |
@@ -1937,13 +2052,13 @@ targets = self.runner.step(observation, imu_state)     # 20ms 타이머
 | 대역 | 프레임 하나가 수십 MB 라 UDP 조각으로 나감. 같은 링크의 `joint_targets` 가 그 뒤에 줄을 섬 |
 
 마지막 것이 제일 나쁨. `joint_targets` 가 50Hz 로 가야 하는데 한 번 늦으면
-모션보드의 100ms 임계에 가까워지고, 몇 번 이어지면 감쇠로 떨어짐.
+제어 PC 의 100ms 임계에 가까워지고, 몇 번 이어지면 감쇠로 떨어짐.
 
 대책 넷임. 위에서부터 효과가 큼.
 
 | | |
 |---|---|
-| 센서를 **전용 보드**에 | 정책과 CPU·GIL 을 안 나눔. 기계가 셋이 됨 |
+| 센서를 **전용 보드**에 | 정책과 CPU·GIL 을 안 나눔. PC 가 셋이 됨 |
 | 망을 나눔 | 제어용 링크와 센서용 링크를 물리적으로 분리 |
 | `ROS_DOMAIN_ID` 를 나눔 | 센서 도메인과 제어 도메인을 나누고 필요한 토픽만 넘김 |
 | 센서 노드를 C++ 로 | `realsense-ros`·`ouster-ros` 가 이미 C++ 임. GIL 을 안 씀 |
@@ -1968,10 +2083,10 @@ GIL 문제는 안 생김. CPU 와 대역은 남음.
 
 | 확인함 | 안 함 |
 |---|---|
-| 한 기계에서 실물로 B 확인 1·2 (상태 100Hz, IMU, 토크 없이 목표각) | 토크 넣기·기준 자세·정책 시작 (A-3~A-5 / B-2~B-4) — **ROS 로 토크를 넣어 본 적 없음** |
-| 로봇 없이 가짜 CAN 으로 노드 둘 ([`without_robot.md`](without_robot.md)) | **두 기계** 구성 |
+| 1 PC 로 실물에서 확인 1·2 (상태 100Hz, IMU, 토크 없이 목표각) | 토크 넣기·기준 자세·정책 시작 — **ROS 로 토크를 넣어 본 적 없음** |
+| 로봇 없이 가짜 CAN 으로 노드 둘 ([`without_robot.md`](without_robot.md)) | **2 PC** 구성 |
 | RViz 보기 — robot_state_publisher 가 URDF 를 읽는 것까지 | RViz 화면을 실물과 같이 띄워 본 적 없음. **발목 pitch/roll 방향**이 URDF 와 맞는지 모름 |
 | 기록(`--log`)을 `log_node` 로 옮김 — 코드만, **실물에서 안 돌려 봄** | `huphy-run` 에만 있는 것: 실시간 그래프(`--live`), `--profile`, `--gain-scale` |
 
-두 기계 사이 왕복 지연도 안 쟀음. 6-2 의 60ms / 100ms 는 제안값이고, 재고 나서 다시
+두 PC 사이 왕복 지연도 안 쟀음. 6-2 의 60ms / 100ms 는 제안값이고, 재고 나서 다시
 정해야 함.
