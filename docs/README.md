@@ -16,6 +16,7 @@ can_communication.md  CAN 통신 진단 기록. 무엇이 문제였고 지금 �
 monitoring.md      무엇을 왜 보는가
 motor_power.md     모터 전류·전압·전력. 무엇이 읽히고, 무엇을 계산하고, 전류계
                    실측과 어떻게 다른가
+lidar.md           Livox MID-360S. 네트워크·설치·ROS 2 실행·TF
 policies/          정책 꾸러미별 문서
   motion.md              모션 추종 정책. 관절 24칸 관찰, 확인된 어긋남
 ```
@@ -41,6 +42,7 @@ policies/          정책 꾸러미별 문서
 | CAN 지연·유실을 어떻게 줄이나 | [candlelight.md](candlelight.md) |
 | 전류·전력을 어떻게 재고 계산하나 | [motor_power.md](motor_power.md) |
 | 응답이 왜 빠졌나, 늦음·유실은 어떻게 세나 | [can_communication.md](can_communication.md) |
+| LiDAR 를 ROS 2 로 띄우려면 | [lidar.md](lidar.md) |
 
 ---
 
