@@ -163,20 +163,21 @@ class TestLoop:
             worst = max(worst, abs(vel["rod_a_u1"] - float(v[ix["R_rod_A_u1"]])))
         assert worst < 0.05, f"최대 {worst:.3e} rad/s"
 
-    def test_the_two_ankle_models_are_not_interchangeable(self):
-        """`ankle.py`(실측) 와 이 모델(학습 MJCF) 은 같은 크랭크각에 다른 발목각을 냄.
+    def test_the_two_ankle_models_agree(self):
+        """`ankle.py` 와 이 모델은 같은 CAD 링키지임. 같은 크랭크각에 같은 발목각을 냄.
 
-        둘을 섞어 쓰면 관찰이 학습과 어긋남. 차이가 사라지면 이 시험을 지우는 것이
-        아니라 `kinematics/mjcf_loop.py` 첫머리의 설명을 고칠 것.
+        예전 `ankle.py` (크랭크 40 mm) 는 여기서 롤이 5° 넘게 달랐음. 다시 벌어지면
+        둘 중 하나의 기하가 CAD 에서 벗어난 것임.
         """
         from huphy.kinematics.ankle import AnkleGeometry, AnkleKinematics
 
         g = mjcf_loop.SIDES["right_leg"]
         crank_a, crank_b = math.radians(8.0), math.radians(40.0)
         pose = mjcf_loop.solve(g, crank_a, crank_b, dict(g.default))
-        measured = AnkleKinematics(AnkleGeometry()).solve_fk(
+        cad = AnkleKinematics(AnkleGeometry()).solve_fk(
             math.degrees(crank_a), math.degrees(crank_b))
-        assert abs(math.degrees(pose["ankle_roll"]) - measured[1]) > 5.0
+        assert cad[0] == pytest.approx(math.degrees(pose["ankle_pitch"]), abs=1e-5)
+        assert cad[1] == pytest.approx(math.degrees(pose["ankle_roll"]), abs=1e-5)
 
     def test_an_impossible_crank_pair_stops(self):
         g = mjcf_loop.SIDES["right_leg"]

@@ -28,7 +28,7 @@
 | [#10](#-10--계산전송수거를-나눔) | 🟢 | 계산·전송·수거 분리 | `motors/canbus.py` |
 | [#11](#-11--하드웨어-전제를-코드로-확인할-수-없음) | 🔴 | 전제를 코드로 못 읽음 | `robstride/commissioning.py` |
 | [#12](#-12--기계-영점0xfe의-지속성) | 🟢 | 영점의 지속성 | `scripts/commission.py` |
-| [#13](#-13--발목-기하값의-출처가-확인되지-않음) | 🟡 | 발목 기하 출처 | `kinematics/ankle.py` |
+| [#13](#-13--발목-기하값의-출처가-확인되지-않음) | 🟢 | 발목 기하 출처 | `kinematics/ankle.py` |
 | [#14](#-14--한계-여유의-방향) | 🟢 | 여유의 방향 | `safety/limits.py` |
 | [#15](#-15--한계를-넘는-명령을-자름) | 🟢 | 자를지 버릴지 | `safety/guards.py` |
 | [#16](#-16--mit-과-private-의-속도-범위가-다름) | 🟢 | 프로토콜별 속도 범위 | `robstride/tables.py` |
@@ -575,9 +575,16 @@ MotorStudio 같은 외부 도구로 확인함. 사용자가 MIT 프로토콜로 
 
 ---
 
-## 🟡 #13 — 발목 기하값의 출처가 확인되지 않음
+## 🟢 #13 — 발목 기하값의 출처가 확인되지 않음
 
 **어디서**: `kinematics/ankle.py` 의 기하값을 옮기면서
+
+**해결됨** — 아래 "실측" 좌표는 실물과 다른 설계였음 (크랭크 40 mm 하나, 축
+138/80 mm). 실물은 CAD 대로 만들었고, CAD 는 크랭크 A 65.0 mm·축 300 mm·로드 289 mm,
+B 61.9 mm·축 200 mm·로드 195 mm 임. `ankle.py` 를 CAD 값(`mjcf_loop.RIGHT` 와 같은
+수치)으로 바꿨고, 왼다리 `mirrored()` 도 MJCF 왼다리와 같음. `pitch`/`roll` 규약은
+학습 MJCF 관절값임. `tests/test_ankle.py::TestMatchesMjcfLoop` 가 양다리에서
+`mjcf_loop.py` 와 1e-6° 안에서 같은지 봄. 아래는 기록으로 남김.
 
 ### 무엇
 

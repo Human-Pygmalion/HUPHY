@@ -81,6 +81,9 @@ ROS 노드          policy_node               motion_node
 
 ### 3-1. 발목 링키지가 레포 실측과 다름
 
+> **해결됨** — `kinematics/ankle.py` 를 CAD 값(`mjcf_loop.RIGHT` 와 같은 수치)으로
+> 바꿈 (이슈 #13). 이제 두 파일이 같은 크랭크각에 같은 발목각을 냄. 아래는 기록임.
+
 이 레포의 `kinematics/ankle.py` 는 **실측** 링키지이고, 학습 MJCF 의 링키지는
 수치가 다름. 같은 크랭크각에 대해 발목각이 이만큼 다름 (기준 모션 659프레임에서
 `ankle.py` 의 FK 와 MJCF 값을 비교).

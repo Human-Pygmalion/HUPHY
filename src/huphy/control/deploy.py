@@ -119,9 +119,8 @@ LOOP_JOINTS = {
 """모터가 없는 관절. 학습 쪽 이름 -> `kinematics/mjcf_loop.py` 의 키.
 
 `JOINTS` 와 달리 로봇 관절 이름이 아님 -- 인코더가 없고 크랭크각에서 계산해 내는
-값임. `ankle_pitch`/`ankle_roll` 은 `Leg.get_observation` 의 같은 이름과 **다른
-값임**: 이쪽은 학습 MJCF 의 링키지로 푼 값이고 그쪽은 실측 링키지로 푼 값임
-(`kinematics/mjcf_loop.py` 첫머리)."""
+값임. `ankle_pitch`/`ankle_roll` 은 `Leg.get_observation` 의 같은 이름과 같은 값임:
+`kinematics/ankle.py` 도 같은 CAD 링키지임 (예전에는 달랐음, 이슈 #13)."""
 
 _LOOP_NAME = re.compile(r"^([RL])_(.+?)(?:_joint)?$")
 

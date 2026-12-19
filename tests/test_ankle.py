@@ -2,13 +2,17 @@
 
     PYTHONPATH=src python3 -m pytest tests -q
 
-순수 계산이라 가짜 버스가 필요 없음. 실측 기하값을 그대로 씀.
+순수 계산이라 가짜 버스가 필요 없음. CAD 기하값을 그대로 씀.
 
-**여기서 확인되는 것은 계산의 자기일관성뿐임.** 기하값이 실제 로봇과 맞는지는
-실물에서만 확인됨 (이슈 #13).
+기하가 CAD 와 맞는지는 `TestMatchesMjcfLoop` 가 봄 -- `mjcf_loop.py` (학습 MJCF,
+RViz URDF 와 같은 Fusion 모델) 와 같은 답을 내는지 양다리에서 확인함.
 """
 
+import math
+
 import pytest
+
+from huphy.kinematics import mjcf_loop
 
 from huphy.kinematics import (
     AnkleEnvelope,
@@ -17,7 +21,7 @@ from huphy.kinematics import (
     AnkleUnreachableError,
 )
 
-POSES = [(0, 0), (10, 0), (-10, 0), (0, 10), (0, -10), (20, 15), (-30, -20), (40, 25)]
+POSES = [(0, 0), (10, 0), (-10, 0), (0, 10), (0, -10), (20, 15), (-30, -20), (30, 20), (-40, 20)]
 
 
 @pytest.fixture
@@ -35,13 +39,24 @@ def mirrored():
 # ===========================================================================
 class TestGeometry:
     def test_rod_lengths_come_from_the_neutral_pose(self, ankle):
-        """로드 길이는 실측값이 아니라 중립 자세에서 계산된 것임.
+        """로드 길이는 따로 적지 않고 중립 자세에서 계산함. CAD 값 289 / 195 mm 가 나와야 함.
 
         따라서 좌표를 고치면 길이도 따라 바뀜 — 따로 관리할 값이 아님.
         """
         l1, l2 = ankle.rod_lengths
-        assert l1 == pytest.approx(143.02, abs=0.01)
-        assert l2 == pytest.approx(85.04, abs=0.01)
+        assert l1 == pytest.approx(289.0, abs=0.01)
+        assert l2 == pytest.approx(195.0, abs=0.01)
+
+    def test_crank_radii_are_cad_values(self, ankle):
+        """크랭크 A 65.0 mm, B 61.9 mm. 두 반지름이 다름 (예전 40 mm 하나는 틀린 값)."""
+        r1, r2 = ankle.crank_radii
+        assert r1 == pytest.approx(65.0, abs=0.05)
+        assert r2 == pytest.approx(61.9, abs=0.05)
+
+    def test_crank_axes_sit_300_and_200_above_the_ankle(self):
+        g = AnkleGeometry()
+        assert g.a1[2] - g.origin[2] == pytest.approx(300.0, abs=0.05)
+        assert g.a2[2] - g.origin[2] == pytest.approx(200.0, abs=0.05)
 
     def test_two_rods_have_different_lengths(self, ankle):
         """대칭 링키지가 아님. 두 로드가 다른 길이로 같은 발판을 움직임."""
@@ -51,7 +66,7 @@ class TestGeometry:
     def test_geometry_is_frozen(self):
         """제어 중에 기하가 바뀌면 안 됨."""
         with pytest.raises(Exception):
-            AnkleGeometry().crank_r = 50.0
+            AnkleGeometry().c1 = (0.0, 0.0, 0.0)
 
     def test_mirror_keeps_rod_lengths(self, ankle, mirrored):
         """거울상은 같은 기계임. 길이가 달라지면 뒤집기가 틀린 것임."""
@@ -60,15 +75,16 @@ class TestGeometry:
     def test_mirror_flips_signs_too(self):
         """좌표만 뒤집으면 안 됨.
 
-        `crank_t` 는 x 방향 오프셋이라 부호가 같이 뒤집혀야 하고, 모터 회전축이
-        x 축이므로 yz 평면 반사에서 회전 방향도 뒤집힘.
+        모터 회전축이 x 축이므로 yz 평면 반사에서 회전 방향이 뒤집히고, MJCF 왼다리
+        `ankle_roll` 축이 반대라 `roll_sign` 도 뒤집힘.
         """
         g = AnkleGeometry()
         m = g.mirrored()
         assert m.a1[0] == -g.a1[0]
         assert m.a1[1] == g.a1[1]
-        assert m.offset_sign_1 == -g.offset_sign_1
+        assert m.b1[0] == -g.b1[0]
         assert m.rotation_sign_1 == -g.rotation_sign_1
+        assert m.roll_sign == -g.roll_sign
 
     def test_mirror_twice_is_identity(self):
         assert AnkleGeometry().mirrored().mirrored() == AnkleGeometry()
@@ -132,29 +148,29 @@ class TestSolveFk:
 
         추정이 멀면 다른 자세로 수렴함. 제어 루프에서는 한 주기 전 자세가 늘 가까움.
         """
-        a1, a2 = ankle.solve_ik(90.0, 90.0, enforce_envelope=False)
-        got = ankle.solve_fk(a1, a2, guess_pitch_deg=90.0, guess_roll_deg=90.0)
-        assert got[0] == pytest.approx(90.0, abs=1e-3)
-        assert got[1] == pytest.approx(90.0, abs=1e-3)
+        a1, a2 = ankle.solve_ik(-80.0, -40.0, enforce_envelope=False)
+        got = ankle.solve_fk(a1, a2, guess_pitch_deg=-80.0, guess_roll_deg=-40.0)
+        assert got[0] == pytest.approx(-80.0, abs=1e-3)
+        assert got[1] == pytest.approx(-40.0, abs=1e-3)
 
     def test_fk_is_not_unique(self, ankle):
         """**같은 모터각 조합이 서로 다른 자세 둘에 대응함.**
 
         링키지의 성질이지 버그가 아님. 어느 쪽으로 수렴할지는 초기 추정이 정함.
-        여기서는 (90, 90) 과 (2.41, -40.48) 이 같은 모터각을 냄.
+        여기서는 (-80, -40) 과 (-74.69, -11.85) 가 같은 모터각을 냄.
 
         따라서 FK 결과를 "지금 자세" 로 믿으려면 추정이 실제와 가까워야 함.
         """
-        a1, a2 = ankle.solve_ik(90.0, 90.0, enforce_envelope=False)
+        a1, a2 = ankle.solve_ik(-80.0, -40.0, enforce_envelope=False)
         other = ankle.solve_fk(a1, a2)                    # 기본 추정 (0, 0)
 
-        assert abs(other[0] - 90.0) > 1.0                 # 다른 자세로 감
+        assert abs(other[1] - -40.0) > 1.0                # 다른 자세로 감
         assert ankle.solve_ik(*other, enforce_envelope=False) == pytest.approx(
             (a1, a2), abs=1e-6
         )                                                  # 그런데 둘 다 맞는 해임
 
-    @pytest.mark.parametrize("pitch", range(-40, 41, 10))
-    @pytest.mark.parametrize("roll", range(-25, 26, 5))
+    @pytest.mark.parametrize("pitch", range(-40, 31, 10))
+    @pytest.mark.parametrize("roll", range(-20, 21, 5))
     def test_default_guess_is_enough_inside_the_envelope(self, ankle, pitch, roll):
         """시험 범위 안에서는 추정 (0, 0) 으로도 항상 원래 자세를 찾음.
 
@@ -187,7 +203,7 @@ class TestReachability:
         with pytest.raises(AnkleUnreachableError, match="시험 범위"):
             ankle.solve_ik(50.0, 0.0)
         with pytest.raises(AnkleUnreachableError, match="시험 범위"):
-            ankle.solve_ik(0.0, 30.0)
+            ankle.solve_ik(0.0, 25.0)
 
     def test_envelope_can_be_bypassed(self, ankle):
         """시험 범위는 소프트웨어 값이라 링키지 한계와 다름."""
@@ -205,15 +221,15 @@ class TestReachability:
         발목은 두 모터가 물려 있어 한쪽만 잘리면 관절이 비틀림.
         """
         with pytest.raises(AnkleUnreachableError, match="로드 해가 없음"):
-            ankle.solve_ik(80.0, 0.0, enforce_envelope=False)
+            ankle.solve_ik(40.0, 40.0, enforce_envelope=False)
 
     def test_error_says_which_rod_failed(self, ankle):
         with pytest.raises(AnkleUnreachableError, match=r"a1 가능=False"):
-            ankle.solve_ik(80.0, 0.0, enforce_envelope=False)
+            ankle.solve_ik(40.0, 40.0, enforce_envelope=False)
 
     def test_is_reachable_ignores_the_envelope(self, ankle):
         assert ankle.is_reachable(50.0, 0.0) is True      # 범위 밖이지만 닿음
-        assert ankle.is_reachable(80.0, 0.0) is False     # 로드가 안 닿음
+        assert ankle.is_reachable(40.0, 40.0) is False    # 로드가 안 닿음
 
     def test_envelope_is_inside_what_the_linkage_can_do(self, ankle):
         """시험 범위 네 귀퉁이가 전부 닿아야 함. 아니면 설정이 잘못된 것임."""
@@ -229,13 +245,14 @@ class TestReachability:
 class TestMirror:
     @pytest.mark.parametrize("pitch,roll", POSES)
     def test_antisymmetry(self, ankle, mirrored, pitch, roll):
-        """거울상.solve_ik(pitch, -roll) == -원본.solve_ik(pitch, roll)
+        """거울상.solve_ik(pitch, roll) == -원본.solve_ik(pitch, roll)
 
-        이게 성립해야 보행 궤적 한 벌로 양다리를 움직일 수 있음. 좌표만 뒤집으면
+        학습 MJCF 와 같은 관계임: 양다리의 `ankle_roll` 축이 반대라 같은 관절값이
+        거울상 자세이고, 크랭크 축도 반대라 모터각 부호가 뒤집힘. 좌표만 뒤집으면
         근사로만 맞아 좌우가 미묘하게 다르게 움직임.
         """
         right = ankle.solve_ik(pitch, roll)
-        left = mirrored.solve_ik(pitch, -roll)
+        left = mirrored.solve_ik(pitch, roll)
         assert left[0] == pytest.approx(-right[0], abs=1e-9)
         assert left[1] == pytest.approx(-right[1], abs=1e-9)
 
@@ -243,9 +260,18 @@ class TestMirror:
         a1, a2 = mirrored.solve_ik(20.0, 15.0)
         assert mirrored.solve_fk(a1, a2) == pytest.approx((20.0, 15.0), abs=1e-4)
 
+    def test_signs_per_leg(self, ankle, mirrored):
+        """좌우 부호 표. roll +10° 에 오른다리 두 모터는 +, 왼다리는 - 로 돎.
+        pitch +10° 에는 크랭크 A 와 B 가 반대로 돌고, 왼다리는 오른다리의 반대임.
+        """
+        assert [math.copysign(1, a) for a in ankle.solve_ik(0.0, 10.0)] == [1, 1]
+        assert [math.copysign(1, a) for a in mirrored.solve_ik(0.0, 10.0)] == [-1, -1]
+        assert [math.copysign(1, a) for a in ankle.solve_ik(10.0, 0.0)] == [1, -1]
+        assert [math.copysign(1, a) for a in mirrored.solve_ik(10.0, 0.0)] == [-1, 1]
+
     def test_reachability_is_mirrored(self, ankle, mirrored):
         assert mirrored.is_reachable(50.0, 0.0) == ankle.is_reachable(50.0, 0.0)
-        assert mirrored.is_reachable(80.0, 0.0) == ankle.is_reachable(80.0, 0.0)
+        assert mirrored.is_reachable(40.0, 40.0) == ankle.is_reachable(40.0, 40.0)
 
 
 # ===========================================================================
@@ -318,9 +344,9 @@ class TestJacobian:
         assert np.max(np.abs(jac - numeric)) < 1e-6
 
     def test_unreachable_pose_is_refused(self, ankle):
-        assert not ankle.is_reachable(-120.0, -60.0)
+        assert not ankle.is_reachable(40.0, 40.0)
         with pytest.raises(AnkleUnreachableError):
-            ankle.jacobian(-120.0, -60.0)
+            ankle.jacobian(40.0, 40.0)
 
     def test_ignores_the_envelope(self, ankle):
         """시험 범위는 사람이 정한 것이고, 야코비안은 링키지의 성질임."""
@@ -360,7 +386,7 @@ class TestJointTorqueToMotor:
 
     def test_unreachable_pose_is_refused(self, ankle):
         with pytest.raises(AnkleUnreachableError):
-            ankle.joint_torque_to_motor(-120.0, -60.0, 1.0, 1.0)
+            ankle.joint_torque_to_motor(40.0, 40.0, 1.0, 1.0)
 
 
 # ===========================================================================
@@ -405,4 +431,56 @@ class TestMitTorque:
     def test_unreachable_current_pose_is_refused(self, ankle):
         """자세를 못 읽었거나 링키지 밖이면 토크를 만들 수 없음."""
         with pytest.raises(AnkleUnreachableError):
-            ankle.mit_torque((0.0, 0.0), (-120.0, -60.0), kp=(20.0, 20.0))
+            ankle.mit_torque((0.0, 0.0), (40.0, 40.0), kp=(20.0, 20.0))
+
+
+# ===========================================================================
+# CAD (학습 MJCF) 와 같은가
+# ===========================================================================
+SIDES = [("right_leg", False), ("left_leg", True)]
+GRID = [(p, r) for p in range(-40, 31, 10) for r in range(-20, 21, 5)]
+
+
+def _kin(left: bool) -> AnkleKinematics:
+    g = AnkleGeometry()
+    return AnkleKinematics(g.mirrored() if left else g)
+
+
+class TestMatchesMjcfLoop:
+    """`ankle.py` 와 `mjcf_loop.py` 가 같은 링키지를 푸는지 양다리에서 봄.
+
+    `mjcf_loop` 은 학습 MJCF 수치이고 CAD 와 0.06 mm 안에서 같음. 같은 크랭크각에
+    같은 (pitch, roll) 이 나와야 함 -- 부호까지. 예전 기하(크랭크 40 mm)는 여기서
+    롤이 0.64 ~ 0.73 배, 오른다리 부호 반대였음.
+    """
+
+    @pytest.mark.parametrize("side,left", SIDES)
+    @pytest.mark.parametrize("pitch,roll", GRID)
+    def test_ik_lands_on_the_mjcf_pose(self, side, left, pitch, roll):
+        a1, a2 = _kin(left).solve_ik(pitch, roll)
+        got = mjcf_loop.solve_pose(
+            mjcf_loop.SIDES[side], math.radians(a1), math.radians(a2),
+            (math.radians(pitch), math.radians(roll)),
+        )
+        assert math.degrees(got[0]) == pytest.approx(pitch, abs=1e-6)
+        assert math.degrees(got[1]) == pytest.approx(roll, abs=1e-6)
+
+    @pytest.mark.parametrize("side,left", SIDES)
+    @pytest.mark.parametrize("crank_a,crank_b", [(0, 0), (10, -10), (15, 15), (-20, 5), (30, -25)])
+    def test_fk_matches_mjcf_from_crank_angles(self, side, left, crank_a, crank_b):
+        """모터각에서 출발함 -- 텔레메트리 발목 열이 쓰는 방향."""
+        if left:
+            crank_a, crank_b = -crank_a, -crank_b
+        want = mjcf_loop.solve_pose(
+            mjcf_loop.SIDES[side], math.radians(crank_a), math.radians(crank_b), (0.0, 0.0)
+        )
+        got = _kin(left).solve_fk(crank_a, crank_b)
+        assert got[0] == pytest.approx(math.degrees(want[0]), abs=1e-5)
+        assert got[1] == pytest.approx(math.degrees(want[1]), abs=1e-5)
+
+    @pytest.mark.parametrize("left", [False, True])
+    @pytest.mark.parametrize("pitch,roll", GRID)
+    def test_round_trip_both_legs(self, left, pitch, roll):
+        k = _kin(left)
+        a1, a2 = k.solve_ik(pitch, roll)
+        assert k.solve_fk(a1, a2) == pytest.approx((pitch, roll), abs=1e-6)
