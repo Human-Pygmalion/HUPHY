@@ -6,7 +6,7 @@
     python3 sim/rollout.py --policy walk --view            # MuJoCo 창
 
 `huphy-run` 과 **같은 계산 경로**를 지남 -- 관측 조립(`control/deploy.py`), 추론
-(`control/rsl_rl.py`), 발목 기구학(`kinematics/`), 한계·점프 가드(`safety/`),
+(`control/rsl_rl.py`·`fast_sac.py`), 발목 기구학(`kinematics/`), 한계·점프 가드(`safety/`),
 기록(`telemetry/`) 이 전부 실물용 파일임. CAN 과 시리얼 IMU 자리에만
 `huphy_sim/bus.py`·`imu.py` 가 들어감.
 

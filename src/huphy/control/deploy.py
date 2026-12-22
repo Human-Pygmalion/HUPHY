@@ -12,7 +12,8 @@
     control_rate_hz            정책 주기
     actions[]                  관절 순서 / 배율 / 오프셋(=기본자세) / 자르기 범위
     observations[]             관찰 항목 순서. `func` 이름으로 아래 OBSERVATIONS 표에서 찾음
-    checkpoints.<번호>         .pt 파일 이름, sha256, 참조 입출력(golden)
+    checkpoints.<번호>         .pt 파일 이름, sha256, 참조 입출력(golden),
+                               format (가중치를 읽을 로더. 없으면 rsl_rl -- `LOADERS`)
     h_star                     높이 명령의 범위·시작값 (`height_command` 가 있을 때만)
     loop_joints                관찰이 쓰는 관절 24개 순서와 기본자세 (모션 추종 정책)
     motion                     기준 궤적 파일·프레임 수·fps·sha256 (모션 추종 정책)
@@ -42,7 +43,7 @@
 
     observation(도) + IMU + 명령
       -> observation_vector()     계약 순서대로 이어 붙임 (rad)
-      -> model()                  rsl_rl.load 가 만든 함수 (정규화 포함)
+      -> model()                  LOADERS[format] 이 만든 함수 (정규화 포함)
       -> joint_targets()          오프셋 + 배율 x 행동, 자르기, 도로 바꿈
 """
 
@@ -59,6 +60,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import fast_sac
 from . import reference as reference_mod
 from . import rsl_rl
 from ..kinematics import mjcf_loop
@@ -80,6 +82,20 @@ squat 꾸러미 README 4절의 권장값 ("실기에서는 초당 0.1 m 이하�
 
 class ContractError(ValueError):
     """계약 파일이 이 실행기가 다룰 수 있는 모양이 아님."""
+
+
+LOADERS: Dict[str, Callable[..., Any]] = {
+    "rsl_rl": rsl_rl.load,
+    "fast_sac": fast_sac.load,
+}
+"""계약의 `checkpoints.<번호>.format` -> 가중치 로더. **새 학습 프로그램은 여기에 한 줄.**
+
+`format` 이 없으면 `rsl_rl` 임 (`DEFAULT_FORMAT`) -- 이 칸이 생기기 전의 꾸러미가
+전부 rsl_rl 이라 그 계약을 고치지 않음. 로더는 모두 같은 모양임:
+`load(path, spec=, action_dim=)` -> `model(관찰 벡터) -> 행동`.
+"""
+
+DEFAULT_FORMAT = "rsl_rl"
 
 
 # ===========================================================================
@@ -387,7 +403,7 @@ class DeployPolicy:
 
     @property
     def spec(self) -> PolicySpec:
-        """`rsl_rl.load` 가 입력 개수를 대조할 때 쓰는 규격."""
+        """로더(`LOADERS`)가 입력 개수를 대조할 때 쓰는 규격."""
         return PolicySpec(name=self.name, action_scale=self.scale[0], obs_dim=self.obs_dim)
 
     def default_pose(self) -> Dict[str, float]:
@@ -434,6 +450,8 @@ class DeployPolicy:
         """가중치를 읽고 **모터를 켜기 전 검사**를 다 함.
 
             파일이 있음 / sha256 이 계약과 같음 / 입출력 개수 / 참조 입출력(있으면)
+
+        읽는 로더는 체크포인트의 `format` 이 고름 (`LOADERS`).
         """
         key = self._checkpoint_key(checkpoint)
         info = self.checkpoints[key]
@@ -448,7 +466,8 @@ class DeployPolicy:
                     f"{path.name} 의 sha256 이 계약과 다름 ({got[:16]}… != {want[:16]}…). "
                     f"계약과 가중치를 같은 꾸러미에서 가져올 것"
                 )
-        model = rsl_rl.load(path, spec=self.spec, action_dim=len(self.order))
+        loader = LOADERS[info.get("format", DEFAULT_FORMAT)]
+        model = loader(path, spec=self.spec, action_dim=len(self.order))
         golden = info.get("golden")
         if golden:
             obs = np.asarray(golden["obs"], dtype=np.float32)
@@ -755,6 +774,13 @@ def load(path: "str | Path") -> DeployPolicy:
         raise ContractError(f"{name}: 관찰 항목 폭의 합 {sum(t.width for t in terms)} != obs_dim {obs_dim}")
 
     checkpoints = {str(k): v for k, v in c["checkpoints"].items()}
+    for key, info in checkpoints.items():
+        fmt = info.get("format", DEFAULT_FORMAT)
+        if fmt not in LOADERS:
+            raise ContractError(
+                f"{name}: 체크포인트 {key} 의 format {fmt!r} 를 읽는 로더가 없음 "
+                f"(있는 것: {sorted(LOADERS)}). control/deploy.py 의 LOADERS 에 더할 것"
+            )
     policy = DeployPolicy(
         name=name, folder=file.parent, hz=float(c["control_rate_hz"]),
         order=order, scale=scale, default_pose_deg=default, limits_deg=limits,
