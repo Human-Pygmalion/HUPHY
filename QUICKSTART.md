@@ -69,6 +69,7 @@ Ctrl-Q 로 멈춤. 끝나면 실패 집계가 찍힘.
 | `walk` | 속도 명령으로 걷기 | `vx` 앞뒤<br>`wz` 돌기 | m/s<br>rad/s | `49999`(기본) `37400` |
 | `newwalk` | 속도 명령으로 걷기. **평지만**, 옆걸음 있음 | `vx` 앞뒤<br>`vy` 옆<br>`wz` 돌기 | m/s<br>m/s<br>rad/s | `129400`(기본) |
 | `torso_walk` | `newwalk` 과 같은 계약. **상체를 단 로봇**용 | `vx` 앞뒤<br>`vy` 옆<br>`wz` 돌기 | m/s<br>m/s<br>rad/s | `149398`(기본) |
+| `fastsac_walk` | 속도 명령으로 걷기. **평지만**, FastSAC 로 학습 | `vx` 앞뒤<br>`vy` 옆<br>`wz` 돌기 | m/s<br>m/s<br>rad/s | `kpkd08to12`(기본) `kpkd09to11` `kpkd07to09` |
 | `stair_slope` | 계단·경사 걷기. **앞으로만** | `vx` 앞뒤 | m/s. **0~2** | `99998`(기본) |
 | `squat` | 골반 높이를 잡고 서기 | `h_star` 높이 | m. **0.70~0.891** | `5000`(기본) `4500` `4000` |
 | `motion545` | 기준 궤적 재생 (13.18초) | **없음** | -- | `30000`(기본) |
@@ -85,6 +86,12 @@ ROS 에서는 `policy_node` 대신 `motion_node` 를 띄움
 나머지 44칸은 `walk` 과 같은 순서임. 평지에서만 학습했고 **실물에서 돌려 본 적이
 없음** (릴리스의 `safety.real_robot_validated: false`). 게인은 지금 `robot.yaml`
 값(135/6, 75/4, 130/6, 60/2.7)으로 학습됨.
+
+**`fastsac_walk` 은 칸 배치가 `newwalk` 과 같고 신경망과 기준 자세가 다름.**
+FastSAC 로 학습해서 가중치를 `control/fast_sac.py` 가 읽음 (계약의 `format`). 기준
+자세가 무릎 0.5 rad·엉덩이 0.32 rad 로 `newwalk` 보다 더 굽힘. 체크포인트 셋은 학습 때
+Kp/Kd 를 무작위화한 범위만 다름. **실물에서 돌려 본 적 없고**, 우리 시뮬에서는
+`kpkd08to12` 만 섬 -- [꾸러미 README](config/policies/fastsac_walk/README.md).
 
 **`torso_walk` 은 계약이 `newwalk` 과 똑같음.** 관찰 45칸, 명령 셋, 행동 스케일,
 기준 자세, 게인, 50Hz 가 전부 같음 -- 참조 입출력 최대차 1.3e-05 로 확인함. 다른
@@ -132,6 +139,7 @@ huphy-run --policy walk                       # 제자리
 huphy-run --policy walk --cmd vx=0.3          # 앞으로
 huphy-run --policy walk --cmd vx=0.3 --cmd wz=0.2
 huphy-run --policy newwalk --cmd vx=0.3 --cmd vy=0.2    # 평지. 옆걸음도 됨
+huphy-run --policy fastsac_walk --cmd vx=0.3            # FastSAC. 기본 kpkd08to12
 huphy-run --policy stair_slope --cmd vx=0.5             # 계단·경사. 앞으로만
 huphy-run --policy squat --cmd h_star=0.80
 huphy-run --policy squat --checkpoint 4500

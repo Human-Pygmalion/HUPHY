@@ -14,7 +14,8 @@
 있음   계약 파일 -> 규격            src/huphy/control/deploy.py   load()
 있음   관찰 -> 모델 입력 벡터        src/huphy/control/deploy.py   DeployPolicy.observation_vector()
 있음   모델 출력 -> 관절 목표        src/huphy/control/deploy.py   DeployPolicy.joint_targets()
-있음   .pt 파일 -> 부를 수 있는 함수  src/huphy/control/rsl_rl.py   load()
+있음   .pt 파일 -> 부를 수 있는 함수  src/huphy/control/rsl_rl.py   load()    rsl_rl (PPO)
+                                    src/huphy/control/fast_sac.py load()    FastSAC
 있음   실행 파일                     src/huphy/scripts/run.py      main()
 없음   상태 기계
 없음   토크 가드
@@ -28,6 +29,7 @@
 huphy-run --policy walk --cmd vx=0.5         # 걷기 (--policy 는 필수)
 huphy-run --policy newwalk --cmd vx=0.3 --cmd vy=0.2   # 평지 걷기 (옆걸음 있음)
 huphy-run --policy torso_walk --cmd vx=0.3   # 같은 계약. 상체를 단 로봇용
+huphy-run --policy fastsac_walk --cmd vx=0.3  # 같은 칸 배치. FastSAC 가중치
 huphy-run --policy stair_slope --cmd vx=0.5     # 계단·경사 (앞으로만)
 huphy-run --policy squat --cmd h_star=0.80    # 스쿼트
 ```
@@ -46,6 +48,11 @@ config/policies/
   torso_walk/
     deploy_contract.json     newwalk 과 같은 계약. package 칸만 다름
     tor223f_149398.pt        체크포인트 149398. 상체를 단 로봇으로 학습, 실물 미검증
+  fastsac_walk/
+    deploy_contract.json     학습 쪽 deploy_contract.json 에서 옮겨 적음. format=fast_sac
+    kpkd08to12_50000.pt (기본)  kpkd09to11_50000.pt  kpkd07to09_50000.pt
+                             학습 때 Kp/Kd 무작위화 범위만 다른 셋. 실물 미검증
+    README.md                이 저장소가 씀. 출처·차이·확인한 것
   stair_slope/
     deploy_contract.json     학습 쪽 deploy.yaml 에서 옮겨 적음
     stairs_slopes12_99998.pt  체크포인트 99998. 49999 에서 이어 학습
@@ -55,7 +62,9 @@ config/policies/
     README.md                학습 쪽 꾸러미 README (참고용)
 ```
 
-새 정책은 폴더 하나를 넣으면 됨. 코드는 안 바뀜.
+새 정책은 폴더 하나를 넣으면 됨. 코드는 안 바뀜 -- **학습 프로그램이 같으면.** 다른
+학습 프로그램의 가중치는 `deploy.LOADERS` 에 로더 하나를 더하고 계약의 체크포인트에
+`format` 을 적음 (`fast_sac` 이 그렇게 들어옴). `format` 이 없으면 `rsl_rl` 임.
 
 ### 0.2 계약의 어느 값이 어디로 가나
 
@@ -76,6 +85,7 @@ config/policies/
 | `observations[].ranges` (`velocity_command`) | `commands[이름].range` | ① `--cmd` 가 범위 밖이면 시작 전에 멈춤 ② `_command` 가 관찰에 넣기 전에 자름 ③ `teleop.make_axes` 가 상한을 맞추고, **범위가 한 점이면 축을 안 만듦** |
 | `control_rate_hz` | `hz` | 정책 주기. `held()` 의 안쪽 주기 |
 | `checkpoints.<번호>.pt` / `pt_sha256` / `golden` | `checkpoints` | `load_model()` 의 검사 |
+| `checkpoints.<번호>.format` | `checkpoints` | `load_model()` 이 고르는 로더 (`LOADERS`). 없으면 `rsl_rl`. 모르는 값이면 `load()` 가 멈춤 |
 
 ### 0.3 관찰 항목 표 (`deploy.OBSERVATIONS`)
 
@@ -95,7 +105,7 @@ config/policies/
 ```
 1  .pt 가 있음
 2  sha256 == 계약의 pt_sha256          다른 꾸러미의 가중치를 섞으면 여기서 걸림
-3  rsl_rl.load: 입력 == obs_dim, 출력 == action_dim
+3  LOADERS[format].load: 입력 == obs_dim, 출력 == action_dim
 4  golden 이 있으면 그 입력을 넣어 학습 쪽 출력과 1e-4 안 (GOLDEN_TOL)
 ```
 
@@ -109,7 +119,8 @@ observation(도) ─┐
 IMU(ImuState)  ──┼─> history 에 지금 관절각 추가 (history_frames 개만 남김)
 명령           ──┘   commands.step(1/hz)        h_star 는 0.1 m/s 로 목표에 다가감
                      observation_vector(Frame)  계약 순서대로 이어 붙임 (rad)
-                     model(vector)              rsl_rl: 정규화 + MLP
+                     model(vector)              rsl_rl: 정규화 + MLP(ELU)
+                                                fast_sac: 정규화 + MLP(LayerNorm·SiLU) + tanh x action_scale
                      last_action = 출력          다음 주기 관찰로
                      joint_targets(출력)         기본자세 + 배율 x 행동, 자름, 도
 ```

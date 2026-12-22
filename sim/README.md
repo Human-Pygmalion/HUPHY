@@ -72,8 +72,8 @@ python3 sim/rollout.py --policy walk --cmd vx=0.3 --log      # sim/logs/ 에 기
 
 ### 명령 넣기 -- 고정값 또는 키 조작
 
-명령 이름은 꾸러미 계약이 정함. `walk`·`stair_slope` 는 `vx`·`wz`, `newwalk`·`torso_walk` 은
-`vx`·`vy`·`wz`, `squat` 은 `h_star`, `motion399`·`motion545` 는 명령이 없음.
+명령 이름은 꾸러미 계약이 정함. `walk`·`stair_slope` 는 `vx`·`wz`, `newwalk`·`torso_walk`·
+`fastsac_walk` 은 `vx`·`vy`·`wz`, `squat` 은 `h_star`, `motion399`·`motion545` 는 명령이 없음.
 
 **고정값**은 `--cmd` 임. 실행 내내 그 값으로 감.
 
@@ -97,7 +97,7 @@ python3 sim/rollout.py --policy squat --teleop --max h_star=0.9
 
 ```
 walk, stair_slope   W/S 로 vx, A/D 로 wz. 누르는 동안 가속, 떼면 0 으로 감속
-newwalk             위에 더해 Q/E 로 vy (옆걸음)
+newwalk 등          위에 더해 Q/E 로 vy (옆걸음). vy 칸이 있는 꾸러미만
 squat               위/아래 화살표로 h_star
 창 안에서            Enter 시작, Space 속도 0, Esc 멈춤
 ```
@@ -406,6 +406,21 @@ squat         서 있음   기울기 최대 0.03
 시작되기 전 구간이었음** -- 기준 자세를 정지 명령으로 붙잡고 있던 `--approach`
 2초 구간임. 지금은 그 구간에 물리를 멈추므로 안 생김
 ([docs/issues.md #17](../docs/issues.md)).
+
+**`fastsac_walk` 은 체크포인트 셋 중 하나만 섬** (8초씩, `--no-ghost`):
+
+```
+kpkd08to12   서 있음   기울기 최대 0.30   (vx=0.3 에서 0.56, vy=0.3 에서 0.25, wz=0.5 에서 0.24)
+kpkd09to11   넘어짐    정지 1.36초, vx=0.3 5.14초
+kpkd07to09   넘어짐    정지 1.32초, vx=0.3 1.66초
+```
+
+학습 모델은 몸통을 고정한 T1206 이고 이 시뮬 모델은 몸통이 없는 23.63kg 이라, 정책의
+좋고 나쁨으로 읽을 수 없음 ([꾸러미 README](../config/policies/fastsac_walk/README.md) 5절).
+
+**`--no-ghost` 가 필요함.** 이 정책은 크랭크 목표를 ±1 rad 가까이까지 냄. 그 값에서
+`huphy_sim/build.py` 의 `default_qpos` 가 명령 자세를 링키지로 풀지 못해
+`LoopUnsolvedError` 로 롤아웃이 죽음 -- `--view` 가 없어도 그럼.
 
 `motion399` 의 0.52 는 넘어짐 판정(0.7)에 가까움. 동작 재생이라 몸통을 크게
 쓰는 것이지만 꾸러미를 바꿀 때 같이 볼 것.
