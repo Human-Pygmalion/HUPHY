@@ -7,6 +7,8 @@
     walk   계약을 이 저장소가 씀 (옛 walk.py 값 그대로)
     stair_slope    walk 49999 에서 이어 학습. 전진만 (wz 범위가 [0, 0])
     squat        학습 쪽 export_deploy.py 가 만든 계약 그대로. 참조 입출력 24쌍
+    newwalk      관찰 45칸 (vy 가 있음). fastsac_walk 의 배치 기준
+    fastsac_walk FastSAC 가중치 (format=fast_sac). 체크포인트 셋, 참조 입출력 32쌍씩
 """
 
 import json
@@ -24,6 +26,9 @@ POLICIES = Path(__file__).resolve().parent.parent / "config" / "policies"
 WALK = deploy.load(POLICIES / "walk")
 STAIRS = deploy.load(POLICIES / "stair_slope")
 SQUAT = deploy.load(POLICIES / "squat")
+NEWWALK = deploy.load(POLICIES / "newwalk")
+FASTSAC = deploy.load(POLICIES / "fastsac_walk")
+FASTSAC_CHECKPOINTS = ("kpkd08to12", "kpkd09to11", "kpkd07to09")
 
 
 class FakeImu:
@@ -158,6 +163,41 @@ class TestSquatContract:
         assert h.max_rate == pytest.approx(0.1)
 
 
+class TestFastSacContract:
+    """FastSAC 로 학습한 평지 걷기. 칸 배치는 newwalk 과 같고 기본 자세가 다름."""
+
+    def test_the_observation_and_action_layout_match_newwalk(self):
+        assert FASTSAC.obs_dim == NEWWALK.obs_dim == 45
+        assert FASTSAC.order == NEWWALK.order
+        assert FASTSAC.hz == NEWWALK.hz == 50.0
+        assert FASTSAC.obs_names == NEWWALK.obs_names
+        assert FASTSAC.scale == NEWWALK.scale
+
+    def test_the_default_pose_bends_the_knee_more_than_newwalk(self):
+        """학습 쪽 INIT_STATE_KNEEBENT. R/L 은 부호 반대."""
+        pose = FASTSAC.default_pose_deg
+        assert pose["right_leg/knee"] == pytest.approx(math.degrees(0.5), abs=1e-5)
+        assert pose["left_leg/knee"] == pytest.approx(-math.degrees(0.5), abs=1e-5)
+        assert pose["right_leg/hip_pitch"] == pytest.approx(-math.degrees(0.32), abs=1e-5)
+        assert pose["left_leg/hip_pitch"] == pytest.approx(math.degrees(0.32), abs=1e-5)
+        assert pose["right_leg/ankle_a"] == pytest.approx(math.degrees(0.14800816774368286))
+        assert pose["right_leg/ankle_b"] == pytest.approx(math.degrees(-0.15105895698070526))
+        assert pose["right_leg/knee"] > NEWWALK.default_pose_deg["right_leg/knee"]
+
+    def test_the_joint_limits_match_newwalk(self):
+        for joint, (low, high) in NEWWALK.limits_deg.items():
+            assert FASTSAC.limits_deg[joint] == pytest.approx((low, high), abs=1e-4)
+
+    def test_commands(self):
+        assert FASTSAC.commands["vx"].range == (-1.5, 1.5)
+        assert FASTSAC.commands["vy"].range == (-1.0, 1.0)
+        assert FASTSAC.commands["wz"].range == (-1.0, 1.0)
+
+    def test_every_checkpoint_is_fast_sac(self):
+        assert tuple(FASTSAC.checkpoints) == FASTSAC_CHECKPOINTS
+        assert {c["format"] for c in FASTSAC.checkpoints.values()} == {"fast_sac"}
+
+
 # ===========================================================================
 # 가중치 — 모터를 켜기 전 검사
 # ===========================================================================
@@ -173,8 +213,46 @@ class TestLoadModel:
         번호를 여기 적어 두면 계약에 체크포인트를 더할 때마다 어긋남 (49999 를 넣고
         기본을 옮겼을 때 실제로 그랬음). 계약에서 읽어 맞추는 것으로 바꿈.
         """
-        for policy in (WALK, STAIRS, SQUAT):
+        for policy in (WALK, STAIRS, SQUAT, FASTSAC):
             assert policy.load_model().checkpoint == policy.default_checkpoint
+
+    @pytest.mark.parametrize("checkpoint", FASTSAC_CHECKPOINTS)
+    def test_fastsac_matches_the_training_golden(self, checkpoint):
+        """릴리스 reference_io.npz (원본 PyTorch actor 의 출력) 와 numpy 경로가 같아야 함."""
+        model = FASTSAC.load_model(checkpoint)
+        assert model.golden_max_diff < deploy.GOLDEN_TOL
+
+    def _contract_only(self, tmp_path, name, edit):
+        """계약만 고쳐 쓰고 가중치는 원래 파일을 가리킴 (50MB 를 복사하지 않음)."""
+        src = POLICIES / name
+        dst = tmp_path / name
+        dst.mkdir()
+        for pt in src.glob("*.pt"):
+            (dst / pt.name).symlink_to(pt)
+        c = json.loads((src / deploy.CONTRACT_NAME).read_text())
+        edit(c)
+        (dst / deploy.CONTRACT_NAME).write_text(json.dumps(c))
+        return dst
+
+    def test_an_unknown_format_is_refused_when_the_contract_is_read(self, tmp_path):
+        """읽을 로더가 없으면 CAN 을 열기 전, 계약을 읽을 때 멈춤."""
+        def edit(c):
+            c["checkpoints"]["kpkd09to11"]["format"] = "ppo_v9"
+        with pytest.raises(deploy.ContractError, match="format 'ppo_v9'"):
+            deploy.load(self._contract_only(tmp_path, "fastsac_walk", edit))
+
+    def test_a_fast_sac_file_read_as_rsl_rl_is_refused(self, tmp_path):
+        """format 을 빼먹으면 rsl_rl 로더가 읽다가 멈춤 -- 엉뚱한 계산으로 넘어가지 않음."""
+        def edit(c):
+            del c["checkpoints"]["kpkd09to11"]["format"]
+        folder = self._contract_only(tmp_path, "fastsac_walk", edit)
+        with pytest.raises(ValueError, match="mlp"):
+            deploy.load(folder).load_model("kpkd09to11")
+
+    def test_contracts_without_format_still_use_rsl_rl(self):
+        for policy in (WALK, STAIRS, SQUAT, NEWWALK):
+            assert all("format" not in c for c in policy.checkpoints.values())
+            policy.load_model()
 
     def _copy(self, tmp_path, name):
         dst = tmp_path / name
