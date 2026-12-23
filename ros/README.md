@@ -189,6 +189,37 @@ ssh 로 들어가 쓸 때도 같음 -- 창을 여러 개 열거나 `tmux` 로 �
 `checkpoint:=` 로 다른 체크포인트를 고름 (`4500` 스쿼트, `37400` 걷기 예전 기본. 지금
 기본은 49999). 안 주면 계약의 기본값임. `stair_slope` 는 `99998` 하나뿐임.
 
+#### `fastsac_walk` 의 체크포인트 셋
+
+`fastsac_walk` 꾸러미에는 `.pt` 가 셋 있고, `checkpoint:=` 에 **이름**을 줘서 고름 (번호가
+아님). 셋 다 100000 step 이고, 학습 때 kp·kd 에 곱한 배율 범위만 다름.
+
+| `checkpoint:=` | 파일 | 학습 때 kp·kd 배율 |
+|---|---|---|
+| `kpkd08to12` (기본) | `kpkd08to12_100000.pt` | 0.8 ~ 1.2 |
+| `kpkd09to11` | `kpkd09to11_100000.pt` | 0.9 ~ 1.1 |
+| `kpkd07to09` | `kpkd07to09_100000.pt` | 0.7 ~ 0.9 |
+
+```bash
+# 2 PC -- 작업 PC 의 정책 노드에서 고름
+ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/fastsac_walk checkpoint:=kpkd08to12
+ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/fastsac_walk checkpoint:=kpkd09to11
+ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/fastsac_walk checkpoint:=kpkd07to09
+
+# 1 PC -- local.launch.py 에도 같은 인자
+ros2 launch huphy_ros local.launch.py config:=$HOME/HUPHY/config/robot.yaml \
+  policy:=$HOME/HUPHY/config/policies/fastsac_walk checkpoint:=kpkd09to11
+```
+
+- `checkpoint:=` 를 안 주면 계약의 기본값 `kpkd08to12` 임.
+- **체크포인트는 정책 노드에서만 고름.** 창·패드·숫자 칸에는 `checkpoint` 인자가 없고,
+  `policy:=$HOME/HUPHY/config/policies/fastsac_walk` 만 주면 됨 -- 조작 노드는 계약의 명령
+  칸·범위만 읽는데, 셋이 같은 계약을 씀.
+- 바꾸려면 정책 노드를 끄고 다른 `checkpoint:=` 로 다시 띄움. 돌고 있는 노드에서 바꾸는
+  방법은 없음.
+- 불러온 파일은 정책 노드 시작 로그의 `가중치 .../kpkd09to11_100000.pt` 로 확인함.
+- 없는 이름을 주면 정책 노드가 `체크포인트 ... 가 없음 (있는 것: [...])` 을 내고 시작하지 않음.
+
 ---
 
 ## 1 PC 로 돌릴 때
@@ -222,6 +253,15 @@ huphy-can up
 ros2 launch huphy_ros local.launch.py \
   config:=$HOME/HUPHY/config/robot.yaml \
   policy:=$HOME/HUPHY/config/policies/walk
+```
+
+`policy:=` 를 다른 꾸러미로 바꾸면 그 정책이 뜸. `fastsac_walk` 은 `checkpoint:=` 로 셋 중
+하나를 고름 (위 [fastsac_walk 의 체크포인트 셋](#fastsac_walk-의-체크포인트-셋)).
+
+```bash
+ros2 launch huphy_ros local.launch.py \
+  config:=$HOME/HUPHY/config/robot.yaml \
+  policy:=$HOME/HUPHY/config/policies/fastsac_walk checkpoint:=kpkd08to12
 ```
 
 | 명령 | 하는 일 |
@@ -456,6 +496,7 @@ ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/torso
 
 # FastSAC 평지 걷기 (fastsac_walk) -- newwalk 과 같은 명령. 체크포인트 셋 중 하나를 고름. 실물 미검증
 ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/fastsac_walk checkpoint:=kpkd08to12
+#   또는 checkpoint:=kpkd09to11 / checkpoint:=kpkd07to09 (위 [fastsac_walk 의 체크포인트 셋](#fastsac_walk-의-체크포인트-셋))
 
 # 계단·경사 걷기 -- /huphy/cmd_vel 의 linear.x 만. angular.z 는 0 으로 잘림
 ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope
@@ -650,6 +691,9 @@ ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/newwa
 # 상체를 단 로봇 (torso_walk) -- 키는 newwalk 과 같음
 ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/torso_walk
 
+# FastSAC 평지 걷기 (fastsac_walk) -- 키는 newwalk 과 같음. 체크포인트 셋 어느 것이든 이 한 줄
+ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/fastsac_walk
+
 # 계단·경사 -- W/S 앞뒤만. A/D 키가 아예 안 생김
 ros2 launch huphy_ros teleop.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope
 
@@ -689,6 +733,9 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/neww
 
 # 상체를 단 로봇 (torso_walk) -- 패드 배치는 newwalk 과 같음
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/torso_walk
+
+# FastSAC 평지 걷기 (fastsac_walk) -- 패드 배치는 newwalk 과 같음. 체크포인트 셋 어느 것이든 이 한 줄
+ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/fastsac_walk
 
 # 계단·경사 -- 왼쪽 스틱 앞뒤만. 십자키 가로가 아예 안 배정됨
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/stair_slope
@@ -1240,7 +1287,7 @@ ros/install.sh      # 새 파일을 설치 폴더에 넣음
 | 이름 | 기본 | 무엇 |
 |---|---|---|
 | `policy` | 없음. **필수** | 정책 꾸러미 폴더 (`config/policies/<이름>`) |
-| `checkpoint` | 빈 값 = 계약의 기본값 | 꾸러미 안의 다른 체크포인트 번호 (예: 스쿼트 `4500`, 걷기 `37400` -- 걷기 기본은 `49999`). `local.launch.py` 에도 같은 인자 |
+| `checkpoint` | 빈 값 = 계약의 기본값 | 꾸러미 안의 다른 체크포인트 (예: 스쿼트 `4500`, 걷기 `37400` -- 걷기 기본은 `49999`. `fastsac_walk` 은 이름으로 `kpkd08to12`(기본)·`kpkd09to11`·`kpkd07to09`). `local.launch.py` 에도 같은 인자 |
 | `hz` | 0 = 계약의 `control_rate_hz` | 추론 주기. 보통 비워 둠. **런치 인자 이름은 `policy_hz`** (아래 [런치 인자 이름](#런치-인자-이름)) |
 | `state_stale_ms` | 60.0 | 상태가 이보다 낡으면 목표각을 안 냄 |
 | `approach_s` | 3.0 | 기준 자세로 옮기는 시간 |
