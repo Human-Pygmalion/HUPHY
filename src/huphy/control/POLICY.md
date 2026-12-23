@@ -50,7 +50,7 @@ config/policies/
     tor223f_149398.pt        체크포인트 149398. 상체를 단 로봇으로 학습, 실물 미검증
   fastsac_walk/
     deploy_contract.json     학습 쪽 deploy_contract.json 에서 옮겨 적음. format=fast_sac
-    kpkd08to12_50000.pt (기본)  kpkd09to11_50000.pt  kpkd07to09_50000.pt
+    kpkd08to12_100000.pt (기본)  kpkd09to11_100000.pt  kpkd07to09_100000.pt
                              학습 때 Kp/Kd 무작위화 범위만 다른 셋. 실물 미검증
     README.md                이 저장소가 씀. 출처·차이·확인한 것
   stair_slope/

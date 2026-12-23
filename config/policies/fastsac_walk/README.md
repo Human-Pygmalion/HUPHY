@@ -11,20 +11,25 @@ FastSAC 이라, 이 저장소의 다른 정책들(rsl_rl PPO)과 신경망 모�
 
 ```
 Human-Pygmalion/HuphyChan-dev  브랜치 generalized-union-dr
-  커밋 15f247a74ed6a3f9bb3ed0ff457308f43d63575b (2026-12-20)
-  deploy_asset/pyg_t1206_fastsac_dr1219_50000/
+  커밋 79fbf9a7a766e97e560c2ad6b13b50938984bba5 (2026-12-22)
+  deploy_asset/pyg_t1206_fastsac_dr1219_100000/
 ```
 
 | 이 폴더 | 원본 |
 |---|---|
 | `deploy_contract.json` | 원본 `deploy_contract.json` 의 값을 이 저장소 계약 형식으로 옮겨 적음 |
-| `kpkd08to12_50000.pt` | `models/kpkd08to12/model_0050000.pt` (바이트 그대로) |
-| `kpkd09to11_50000.pt` | `models/kpkd09to11/model_0050000.pt` |
-| `kpkd07to09_50000.pt` | `models/kpkd07to09/model_0050000.pt` |
+| `kpkd08to12_100000.pt` | `models/kpkd08to12/model_0100000.pt` (바이트 그대로) |
+| `kpkd09to11_100000.pt` | `models/kpkd09to11/model_0100000.pt` |
+| `kpkd07to09_100000.pt` | `models/kpkd07to09/model_0100000.pt` |
 | 계약의 `golden` | `models/<이름>/reference_io.npz` 의 32쌍 그대로 |
 
 원본의 `policy.onnx` 는 가져오지 않았음 -- 이 저장소는 `.pt` 를 numpy 로 읽음. 해시만
 계약의 `onnx_sha256` 에 남김.
+
+**처음에는 50,000 step 꾸러미(`pyg_t1206_fastsac_dr1219_50000`, 커밋 15f247a7)를 넣었고,
+2026-12-23 에 100,000 step 으로 바꿈.** 원본 계약은 두 꾸러미가 한 글자도 다르지 않아서
+바뀐 것은 가중치·참조 입출력·해시·출처뿐임. 50,000 step 가중치는 이 폴더에서 뺐음
+(git 기록에는 남음).
 
 ## 2. 체크포인트 셋
 
@@ -33,12 +38,14 @@ Human-Pygmalion/HuphyChan-dev  브랜치 generalized-union-dr
 
 | `--checkpoint` | 학습 때 Kp/Kd 배율 | 학습 task | W&B 런 |
 |---|---|---|---|
-| `kpkd08to12` (**기본**) | 0.8–1.2 | `Pygmalion-T1206-Velocity-Flat-KneeBent-DR1219-KpKd08to12` | `k7vqcg2m` |
-| `kpkd09to11` | 0.9–1.1 | `...-KpKd09to11` | `cxxd9hjo` |
-| `kpkd07to09` | 0.7–0.9 | `...-KpKd07to09` | `lk37p48m` |
+| `kpkd08to12` (**기본**) | 0.8–1.2 | `Pygmalion-T1206-Velocity-Flat-KneeBent-DR1219-KpKd08to12` | `y2nb2uqu` |
+| `kpkd09to11` | 0.9–1.1 | `...-KpKd09to11` | `xswexr2j` |
+| `kpkd07to09` | 0.7–0.9 | `...-KpKd07to09` | `fjnqyd90` |
 
-셋 다 50,000 step 체크포인트임 (`global_step` 50000). 기본을 `kpkd08to12` 로 둔 이유는
-5절의 시뮬에서 셋 중 이것만 섰기 때문임. 학습 쪽은 어느 것을 권하지 않았음.
+셋 다 100,000 step 체크포인트임 (`global_step` 100000). 각각 같은 조건의 50,000 step
+체크포인트에서 50,000 step 을 더 학습한 것이고, 경사 커리큘럼을 시작하기 전의 평지
+정책임 (원본 README). 기본을 `kpkd08to12` 로 둔 이유는 5절의 시뮬에서 셋 중 이것만 섰기
+때문임. 학습 쪽은 어느 것을 권하지 않았음.
 
 학습 조건 (원본 README 와 체크포인트의 `args` 기준):
 
@@ -104,19 +111,19 @@ crank 60/2.7 이고 `config/robot.yaml` 값과 같음. 계약의 `nominal_kp`·`
 
 mjlab 에서 관찰 노이즈·지연·무작위 이벤트·종료 조건을 끄고, 명령 5종(정지, vx 0.6,
 vy 0.3, wz 0.5, vx −0.4·wz −0.3) × 100틱 = 500틱 동안 원본 PyTorch·ONNX·배포 러너의
-관찰·행동·목표각을 비교함. 최대 차이 1.8e-05. **입출력이 같다는 것까지이고, 넘어지는지·
+관찰·행동·목표각을 비교함. 최대 차이 1.5e-05. **입출력이 같다는 것까지이고, 넘어지는지·
 명령을 얼마나 따르는지는 재지 않았음.**
 
-목표각이 자르기 범위 끝에 닿은 횟수 (500틱 × 12관절 = 6,000개 중): kpkd08to12 515
-(8.6 %), kpkd07to09 707 (11.8 %), kpkd09to11 885 (14.8 %).
+목표각이 자르기 범위 끝에 닿은 횟수 (500틱 × 12관절 = 6,000개 중): kpkd08to12 501
+(8.4 %), kpkd07to09 1,379 (23.0 %), kpkd09to11 371 (6.2 %).
 
-### 이 저장소 (2026-12-22)
+### 이 저장소 (2026-12-23, 100,000 step)
 
 | 대조 | 결과 |
 |---|---|
-| 참조 입출력 32쌍 (원본 PyTorch actor 출력) vs `fast_sac.load` | 최대 4.9e-06 (07to09) · 3.3e-06 (08to12) · 4.1e-06 (09to11). 허용치 1e-4 |
-| 원본 `policy.onnx` (onnxruntime 1.23.2) vs `fast_sac.load`, 입력 2,032개 | 최대 1.2e-05 |
-| 우리 `deploy.Runner` vs 원본 `policy_runner.VelocityPolicy`, 무작위 센서값 200틱 | 관찰 최대 1.4e-05, 목표각 최대 3.5e-06 rad |
+| 참조 입출력 32쌍 (원본 PyTorch actor 출력) vs `fast_sac.load` | 최대 4.6e-06 (08to12) · 4.5e-06 (09to11) · 6.3e-06 (07to09). 허용치 1e-4 |
+| 원본 `policy.onnx` (onnxruntime 1.23.2) vs `fast_sac.load`, 입력 2,032개 | 최대 1.5e-05 |
+| 우리 `deploy.Runner` vs 원본 `policy_runner.VelocityPolicy`, 무작위 센서값 200틱 | 관찰 최대 1.3e-05, 목표각 최대 3.2e-06 rad |
 
 세 번째 줄이 관찰 조립(순서·기본 자세 빼기·이력·직전 행동)과 목표각(오프셋·배율·
 자르기)까지 원본 배포 러너와 같다는 것임.
@@ -125,9 +132,12 @@ vy 0.3, wz 0.5, vx −0.4·wz −0.3) × 100틱 = 500틱 동안 원본 PyTorch·
 
 | 체크포인트 | 정지 | vx 0.3 | vy 0.3 | wz 0.5 |
 |---|---|---|---|---|
-| `kpkd08to12` | 섬, 기울기 최대 0.30 | 섬, 0.56 | 섬, 0.25 | 섬, 0.24 |
-| `kpkd09to11` | **1.36초에 넘어짐** | **5.14초에 넘어짐** | — | — |
-| `kpkd07to09` | **1.32초에 넘어짐** | **1.66초에 넘어짐** | — | — |
+| `kpkd08to12` | 섬, 기울기 최대 0.23 | 섬, 0.27 | 섬, 0.24 | 섬, 0.23 |
+| `kpkd09to11` | **1.70초에 넘어짐** | **3.36초에 넘어짐** | **5.38초에 넘어짐** | **1.28초에 넘어짐** |
+| `kpkd07to09` | **2.14초에 넘어짐** | **2.44초에 넘어짐** | **2.72초에 넘어짐** | **2.10초에 넘어짐** |
+
+50,000 step 때도 `kpkd08to12` 만 섰음 (정지 0.30, vx 0.3 에서 0.56). 100,000 step 은
+같은 조건에서 기울기가 더 작음.
 
 `newwalk` 은 같은 시뮬에서 정지 기울기 최대 0.02 로 섬 (`sim/README.md`).
 
@@ -137,9 +147,11 @@ T1206 모델로 했음. 학습 레포의 `supermimic_tracking/data/pyg_t1206/pyg
 40.057 kg 인데, 이 정책을 학습한 MJCF 가 그 파일인지는 확인하지 못했음 (원본
 `verify_mjlab.py` 는 MJCF 경로를 인자로 받음).
 
-**시뮬은 `--no-ghost` 로 돌릴 것.** 이 정책은 크랭크 목표를 ±1 rad 가까이까지 냄
-(자르기 ±1.08). 그 값에서 `sim/huphy_sim/build.py` 의 명령 자세 그리기가 링키지 풀이에
-실패해 (`LoopUnsolvedError`) 롤아웃이 죽음 -- `--view` 를 안 줘도 그럼.
+**시뮬은 `--no-ghost` 로 돌릴 것.** 크랭크 목표가 ±1 rad 가까이 가면 (자르기 ±1.08)
+`sim/huphy_sim/build.py` 의 명령 자세 그리기가 링키지 풀이에 실패해
+(`LoopUnsolvedError`) 롤아웃이 죽음 -- `--view` 를 안 줘도 그럼. 50,000 step
+`kpkd08to12` 의 vx 0.3 에서 실제로 죽었고, 100,000 step 은 위 vx 0.3 세 조건에서는 안
+죽었지만 정책 출력에 달린 것이라 끄고 돌림.
 
 ## 6. 실행
 
