@@ -1,0 +1,592 @@
+{
+ "package": "pyg_t1206_supermimic_track3_20261214",
+ "policy": {
+  "method": "SuperMimic (model-based motion tracking), supermimic_pyg port",
+  "run": "pyg_t1206_bones80_supermimic_torsopush_1024_gpu1",
+  "iteration": 50000,
+  "checkpoint": "/home/jooyoungbae/supermimic_vibed/logs/pyg_t1206_bones80_supermimic_torsopush_1024_gpu1/ckpt_050000.pt",
+  "onnx": "policy.onnx",
+  "onnx_sha256_16": "2604101bab3709e0",
+  "inputs": {
+   "obs_hist": [
+    1,
+    10,
+    66
+   ],
+   "goal": [
+    1,
+    630
+   ]
+  },
+  "output": {
+   "action": [
+    1,
+    12
+   ]
+  },
+  "normalization": "inside the ONNX file"
+ },
+ "robot_model": {
+  "mjcf": "Pygmalion_LegsOnly_Measured_TorsoRigid_capfoot_t1206_loop.xml",
+  "total_mass_kg": 40.057
+ },
+ "control": {
+  "rate_hz": 50,
+  "dt_s": 0.02,
+  "action_scale": 0.25,
+  "target_formula": "target[j] = default[j] + action_scale * action[j], then clip to target_clip_rad"
+ },
+ "joint_names_24": [
+  "R_hip_pitch_joint",
+  "R_hip_roll_joint",
+  "R_hip_yaw_joint",
+  "R_knee_joint",
+  "R_crank_A_joint",
+  "R_rod_A_u1",
+  "R_rod_A_u2",
+  "R_crank_B_joint",
+  "R_rod_B_u1",
+  "R_rod_B_u2",
+  "R_ankle_pitch_joint",
+  "R_ankle_roll_joint",
+  "L_hip_pitch_joint",
+  "L_hip_roll_joint",
+  "L_hip_yaw_joint",
+  "L_knee_joint",
+  "L_crank_A_joint",
+  "L_rod_A_u1",
+  "L_rod_A_u2",
+  "L_crank_B_joint",
+  "L_rod_B_u1",
+  "L_rod_B_u2",
+  "L_ankle_pitch_joint",
+  "L_ankle_roll_joint"
+ ],
+ "default_joint_pos_24": [
+  -0.175,
+  0.0,
+  0.0,
+  0.35,
+  0.143954874,
+  -0.147972708,
+  2.682e-06,
+  -0.147063075,
+  0.148923205,
+  -3.976e-06,
+  0.175164702,
+  -7.7519e-05,
+  0.175,
+  0.0,
+  0.0,
+  -0.35,
+  -0.143884997,
+  0.147903626,
+  -1.63e-07,
+  0.146870206,
+  -0.148724995,
+  2.41e-07,
+  0.175007256,
+  4.704e-06
+ ],
+ "motor_joint_names_12": [
+  "R_hip_pitch_joint",
+  "R_hip_roll_joint",
+  "R_hip_yaw_joint",
+  "R_knee_joint",
+  "R_crank_A_joint",
+  "R_crank_B_joint",
+  "L_hip_pitch_joint",
+  "L_hip_roll_joint",
+  "L_hip_yaw_joint",
+  "L_knee_joint",
+  "L_crank_A_joint",
+  "L_crank_B_joint"
+ ],
+ "motor_index_in_24": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  7,
+  12,
+  13,
+  14,
+  15,
+  16,
+  19
+ ],
+ "passive_joint_names_12": [
+  "R_rod_A_u1",
+  "R_rod_A_u2",
+  "R_rod_B_u1",
+  "R_rod_B_u2",
+  "R_ankle_pitch_joint",
+  "R_ankle_roll_joint",
+  "L_rod_A_u1",
+  "L_rod_A_u2",
+  "L_rod_B_u1",
+  "L_rod_B_u2",
+  "L_ankle_pitch_joint",
+  "L_ankle_roll_joint"
+ ],
+ "motors": {
+  "R_hip_pitch_joint": {
+   "huphy_motor": "right_leg/hip_pitch",
+   "motor": "RS04",
+   "kp_Nm_per_rad": 135.0,
+   "kd_Nms_per_rad": 6.0,
+   "torque_limit_Nm": 120.0,
+   "armature_kgm2": 0.0773,
+   "default_rad": -0.175,
+   "model_range_rad": [
+    -2.0944,
+    0.436332
+   ],
+   "target_clip_rad": [
+    -1.967859,
+    0.309796
+   ]
+  },
+  "R_hip_roll_joint": {
+   "huphy_motor": "right_leg/hip_roll",
+   "motor": "RS04",
+   "kp_Nm_per_rad": 135.0,
+   "kd_Nms_per_rad": 6.0,
+   "torque_limit_Nm": 120.0,
+   "armature_kgm2": 0.0773,
+   "default_rad": 0.0,
+   "model_range_rad": [
+    -0.436332,
+    1.48353
+   ],
+   "target_clip_rad": [
+    -0.340339,
+    1.387537
+   ]
+  },
+  "R_hip_yaw_joint": {
+   "huphy_motor": "right_leg/hip_yaw",
+   "motor": "RS03",
+   "kp_Nm_per_rad": 75.0,
+   "kd_Nms_per_rad": 4.0,
+   "torque_limit_Nm": 60.0,
+   "armature_kgm2": 0.0638,
+   "default_rad": 0.0,
+   "model_range_rad": [
+    -0.785398,
+    0.785398
+   ],
+   "target_clip_rad": [
+    -0.706858,
+    0.706858
+   ]
+  },
+  "R_knee_joint": {
+   "huphy_motor": "right_leg/knee",
+   "motor": "RS04",
+   "kp_Nm_per_rad": 130.0,
+   "kd_Nms_per_rad": 6.0,
+   "torque_limit_Nm": 120.0,
+   "armature_kgm2": 0.0773,
+   "default_rad": 0.35,
+   "model_range_rad": [
+    0.0,
+    2.0944
+   ],
+   "target_clip_rad": [
+    0.10472,
+    1.989675
+   ]
+  },
+  "R_crank_A_joint": {
+   "huphy_motor": "right_leg/ankle_a",
+   "motor": "RS03",
+   "kp_Nm_per_rad": 60.0,
+   "kd_Nms_per_rad": 2.7,
+   "torque_limit_Nm": 60.0,
+   "armature_kgm2": 0.0638,
+   "default_rad": 0.143955,
+   "model_range_rad": [
+    -1.2,
+    1.2
+   ],
+   "target_clip_rad": [
+    -1.08001,
+    1.08001
+   ]
+  },
+  "R_crank_B_joint": {
+   "huphy_motor": "right_leg/ankle_b",
+   "motor": "RS03",
+   "kp_Nm_per_rad": 60.0,
+   "kd_Nms_per_rad": 2.7,
+   "torque_limit_Nm": 60.0,
+   "armature_kgm2": 0.0638,
+   "default_rad": -0.147063,
+   "model_range_rad": [
+    -1.2,
+    1.2
+   ],
+   "target_clip_rad": [
+    -1.08001,
+    1.08001
+   ]
+  },
+  "L_hip_pitch_joint": {
+   "huphy_motor": "left_leg/hip_pitch",
+   "motor": "RS04",
+   "kp_Nm_per_rad": 135.0,
+   "kd_Nms_per_rad": 6.0,
+   "torque_limit_Nm": 120.0,
+   "armature_kgm2": 0.0773,
+   "default_rad": 0.175,
+   "model_range_rad": [
+    -0.436332,
+    2.0944
+   ],
+   "target_clip_rad": [
+    -0.309796,
+    1.967859
+   ]
+  },
+  "L_hip_roll_joint": {
+   "huphy_motor": "left_leg/hip_roll",
+   "motor": "RS04",
+   "kp_Nm_per_rad": 135.0,
+   "kd_Nms_per_rad": 6.0,
+   "torque_limit_Nm": 120.0,
+   "armature_kgm2": 0.0773,
+   "default_rad": 0.0,
+   "model_range_rad": [
+    -1.48353,
+    0.436332
+   ],
+   "target_clip_rad": [
+    -1.387537,
+    0.340339
+   ]
+  },
+  "L_hip_yaw_joint": {
+   "huphy_motor": "left_leg/hip_yaw",
+   "motor": "RS03",
+   "kp_Nm_per_rad": 75.0,
+   "kd_Nms_per_rad": 4.0,
+   "torque_limit_Nm": 60.0,
+   "armature_kgm2": 0.0638,
+   "default_rad": 0.0,
+   "model_range_rad": [
+    -0.785398,
+    0.785398
+   ],
+   "target_clip_rad": [
+    -0.706858,
+    0.706858
+   ]
+  },
+  "L_knee_joint": {
+   "huphy_motor": "left_leg/knee",
+   "motor": "RS04",
+   "kp_Nm_per_rad": 130.0,
+   "kd_Nms_per_rad": 6.0,
+   "torque_limit_Nm": 120.0,
+   "armature_kgm2": 0.0773,
+   "default_rad": -0.35,
+   "model_range_rad": [
+    -2.0944,
+    0.0
+   ],
+   "target_clip_rad": [
+    -1.989675,
+    -0.10472
+   ]
+  },
+  "L_crank_A_joint": {
+   "huphy_motor": "left_leg/ankle_a",
+   "motor": "RS03",
+   "kp_Nm_per_rad": 60.0,
+   "kd_Nms_per_rad": 2.7,
+   "torque_limit_Nm": 60.0,
+   "armature_kgm2": 0.0638,
+   "default_rad": -0.143885,
+   "model_range_rad": [
+    -1.2,
+    1.2
+   ],
+   "target_clip_rad": [
+    -1.08001,
+    1.08001
+   ]
+  },
+  "L_crank_B_joint": {
+   "huphy_motor": "left_leg/ankle_b",
+   "motor": "RS03",
+   "kp_Nm_per_rad": 60.0,
+   "kd_Nms_per_rad": 2.7,
+   "torque_limit_Nm": 60.0,
+   "armature_kgm2": 0.0638,
+   "default_rad": 0.14687,
+   "model_range_rad": [
+    -1.2,
+    1.2
+   ],
+   "target_clip_rad": [
+    -1.08001,
+    1.08001
+   ]
+  }
+ },
+ "observation": {
+  "dim": 66,
+  "history": 10,
+  "history_order": "oldest first, newest last",
+  "layout": [
+   {
+    "name": "joint_pos_rel",
+    "slice": [
+     0,
+     24
+    ],
+    "content": "joint angle - default, 24 joints",
+    "unit": "rad"
+   },
+   {
+    "name": "joint_vel",
+    "slice": [
+     24,
+     48
+    ],
+    "content": "joint speed, 24 joints",
+    "unit": "rad/s"
+   },
+   {
+    "name": "base_ang_vel",
+    "slice": [
+     48,
+     51
+    ],
+    "content": "angular velocity of base_link, body frame",
+    "unit": "rad/s"
+   },
+   {
+    "name": "projected_gravity",
+    "slice": [
+     51,
+     54
+    ],
+    "content": "gravity direction in the body frame, (0, 0, -1) upright"
+   },
+   {
+    "name": "last_action",
+    "slice": [
+     54,
+     66
+    ],
+    "content": "raw network output of the previous cycle"
+   }
+  ],
+  "training_noise_uniform_half_width": [
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.5,
+   0.2,
+   0.2,
+   0.2,
+   0.05,
+   0.05,
+   0.05,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "goal": {
+  "dim": 630,
+  "frames": 10,
+  "stride_steps": 5,
+  "per_frame_dim": 63,
+  "future_frames": "f + 1 + stride * i for i = 0..9, clamped to the last frame of the clip",
+  "per_frame_layout": [
+   {
+    "name": "ref_joint_pos",
+    "slice": [
+     0,
+     24
+    ],
+    "unit": "rad"
+   },
+   {
+    "name": "ref_joint_vel_x0.1",
+    "slice": [
+     24,
+     48
+    ],
+    "content": "0 for frames past the end"
+   },
+   {
+    "name": "ref_root_displacement",
+    "slice": [
+     48,
+     51
+    ],
+    "content": "ref root position(future) - ref root position(f), in the ref heading frame at f"
+   },
+   {
+    "name": "ref_root_lin_vel",
+    "slice": [
+     51,
+     54
+    ],
+    "content": "in the ref root frame, 0 past the end"
+   },
+   {
+    "name": "ref_root_ang_vel",
+    "slice": [
+     54,
+     57
+    ],
+    "content": "in the ref root frame, 0 past the end"
+   },
+   {
+    "name": "ref_root_rot_rel_robot",
+    "slice": [
+     57,
+     63
+    ],
+    "content": "first two columns of R_robot^T R_ref(future), row-major"
+   }
+  ]
+ },
+ "linkage_table": {
+  "file": "linkage_table.npz",
+  "inputs": "crank_A, crank_B of one leg",
+  "grid_rad": [
+   -1.2,
+   1.2,
+   161
+  ],
+  "interpolation": "bilinear"
+ },
+ "motions": {
+  "A08": {
+   "file": "motions/A08.npz",
+   "source": "walk_forward_start_002__A022",
+   "type": "forward",
+   "frames": 164,
+   "duration_s": 3.26,
+   "start_pose_rad": {
+    "R_hip_pitch_joint": -0.18923,
+    "R_hip_roll_joint": -0.0117,
+    "R_hip_yaw_joint": -0.08048,
+    "R_knee_joint": 0.21358,
+    "R_crank_A_joint": 0.11907,
+    "R_crank_B_joint": -0.10621,
+    "L_hip_pitch_joint": 0.15554,
+    "L_hip_roll_joint": -0.00224,
+    "L_hip_yaw_joint": 0.06214,
+    "L_knee_joint": -0.21842,
+    "L_crank_A_joint": -0.12545,
+    "L_crank_B_joint": 0.11424
+   },
+   "sha256_16": "3892157873771906"
+  },
+  "C02": {
+   "file": "motions/C02.npz",
+   "source": "idle_one_foot_left_003__A034",
+   "type": "left_support",
+   "frames": 871,
+   "duration_s": 17.4,
+   "start_pose_rad": {
+    "R_hip_pitch_joint": -0.17371,
+    "R_hip_roll_joint": 0.10069,
+    "R_hip_yaw_joint": -0.03749,
+    "R_knee_joint": 0.22371,
+    "R_crank_A_joint": 0.11443,
+    "R_crank_B_joint": -0.10419,
+    "L_hip_pitch_joint": 0.17406,
+    "L_hip_roll_joint": 0.04484,
+    "L_hip_yaw_joint": -0.01183,
+    "L_knee_joint": -0.21651,
+    "L_crank_A_joint": -0.13527,
+    "L_crank_B_joint": 0.13465
+   },
+   "sha256_16": "3e641899fc983220"
+  },
+  "B03": {
+   "file": "motions/B03.npz",
+   "source": "walk_arc_cw_start_002__A055",
+   "type": "turning_step",
+   "frames": 294,
+   "duration_s": 5.86,
+   "start_pose_rad": {
+    "R_hip_pitch_joint": -0.21386,
+    "R_hip_roll_joint": 0.08689,
+    "R_hip_yaw_joint": -0.07132,
+    "R_knee_joint": 0.2468,
+    "R_crank_A_joint": 0.10392,
+    "R_crank_B_joint": -0.0885,
+    "L_hip_pitch_joint": 0.13544,
+    "L_hip_roll_joint": 0.04243,
+    "L_hip_yaw_joint": 0.22119,
+    "L_knee_joint": -0.21643,
+    "L_crank_A_joint": -0.12278,
+    "L_crank_B_joint": 0.09226
+   },
+   "sha256_16": "f73ecae89b7f7854"
+  }
+ }
+}
