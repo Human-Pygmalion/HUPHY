@@ -74,13 +74,21 @@ Ctrl-Q 로 멈춤. 끝나면 실패 집계가 찍힘.
 | `squat` | 골반 높이를 잡고 서기 | `h_star` 높이 | m. **0.70~0.891** | `5000`(기본) `4500` `4000` |
 | `motion545` | 기준 궤적 재생 (13.18초) | **없음** | -- | `30000`(기본) |
 | `motion399` | 기준 궤적 재생 (30.22초) | **없음** | -- | `20000`(기본) |
+| `supermimic_track3` | 모션 셋 중 하나를 재생. **ROS 만** (`tracking_node`) | **없음** | -- | 체크포인트 없음. 모션 `C02` `A08` `B03` (`motion:=`, 필수) |
 
 전부 50Hz, 관절 12개. 위 셋은 명령을 안 주면 0 — 걷기는 제자리, 스쿼트는 계약의
 기본 높이.
 
-아래 둘은 **모션 추종** 정책임. 사람이 줄 명령이 없고 꾸러미에 든 궤적을 재생함.
-ROS 에서는 `policy_node` 대신 `motion_node` 를 띄움
+아래 셋은 **모션 추종** 정책임. 사람이 줄 명령이 없고 꾸러미에 든 궤적을 재생함.
+ROS 에서는 `policy_node` 대신 `motion_node` 를 띄움 (`supermimic_track3` 는 `tracking_node`)
 ([docs/policies/motion.md](docs/policies/motion.md)).
+
+**`supermimic_track3` 는 `huphy-run` 으로 안 돎** -- 계약 형식이 다르고(관찰 10주기 이력,
+앞으로 올 기준 프레임, 쿼터니언, ONNX), ROS `tracking_node` 만 있음. 정책 하나에 모션이
+셋(제자리 `C02`, 앞으로 걷기 시작 `A08`, 오른쪽 호 `B03`)이고 `motion:=` 으로 고름.
+`onnxruntime` 이 필요함. **실물에서 돌려 본 적 없음** --
+[꾸러미 README](config/policies/supermimic_track3/README.md),
+[ros/README.md](ros/README.md) 의 "`supermimic_track3` 의 모션 셋".
 
 **`newwalk` 는 관찰이 45칸임** (`walk` 은 44칸). 늘어난 한 칸이 `vy` 이고,
 나머지 44칸은 `walk` 과 같은 순서임. 평지에서만 학습했고 **실물에서 돌려 본 적이

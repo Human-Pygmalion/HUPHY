@@ -8,6 +8,7 @@
 | `control_node` | 모터를 몲. 100Hz, CAN, 가드 | 제어 PC (CAN·IMU 가 붙은 쪽) |
 | `policy_node` | 갈 자세를 냄. **속도 명령** 정책 (`vx`·`wz`·`h*`). 50Hz | 작업 PC (사람이 쓰는 쪽) |
 | `motion_node` | 갈 자세를 냄. **모션 추종** 정책 (기준 궤적 재생). 50Hz. `policy_node` 와 둘 중 하나만 | 작업 PC (사람이 쓰는 쪽) |
+| `tracking_node` | 갈 자세를 냄. **SuperMimic 모션 추종** (`supermimic_track3`, 모션 셋 중 하나). 50Hz. 정책 노드 셋 중 하나만 | 작업 PC (사람이 쓰는 쪽) |
 | `teleop_node` | (선택) `huphy-run --teleop` 과 같은 창으로 명령·시작·멈춤 | 작업 PC (화면 있는 쪽) |
 | `gamepad_node` | (선택) Xbox 패드로 명령·토크·시작·멈춤. `joy_node` 와 같이 띄움. 명령 없는 정책은 버튼만 | 작업 PC (패드 꽂은 쪽) |
 | `cmd_node` | (선택) **디버깅·시험용.** 터미널 안에 칸을 띄워 명령을 숫자로 줌. 화면·패드 불필요 | 작업 PC (`ros2 run` 으로만) |
@@ -154,7 +155,7 @@ ssh 로 들어가 쓸 때도 같음 -- 창을 여러 개 열거나 `tmux` 로 �
 | 터미널 | 런치 | 무엇 | 없으면 |
 |---|---|---|---|
 | 제어 | `control.launch.py` | 모터·IMU 를 100Hz 로 읽고 몲 | 로봇이 안 움직임 |
-| 정책 | `policy.launch.py` **또는** `motion.launch.py` | 갈 자세를 50Hz 로 냄 | 로봇이 안 움직임 |
+| 정책 | `policy.launch.py` · `motion.launch.py` · `tracking.launch.py` 중 **하나** | 갈 자세를 50Hz 로 냄 | 로봇이 안 움직임 |
 | 조작 | `teleop.launch.py` / `gamepad.launch.py` / `ros2 run ... cmd_node` / `ros2 topic pub` | 명령·시작·멈춤 | 명령 없는 정책(모션 추종)이라도 하나는 필요함 -- 명령이 끊기면 토크가 꺼짐 |
 | 기록 | `log.launch.py` | 관절·관찰·지연을 JSON 으로 남김 | 기록이 안 남음. 나머지는 그대로 돎 |
 | 전류 | `current.launch.py` | 전류계로 로봇 전체 DC 전류를 잼 | 기록에 전류 실측 열이 안 생김 |
@@ -182,9 +183,11 @@ ssh 로 들어가 쓸 때도 같음 -- 창을 여러 개 열거나 `tmux` 로 �
 | `stair_slope` | `vx` 만 | `policy.launch.py` |
 | `squat` | `h_star` (골반 높이) | `policy.launch.py` |
 | `motion545` · `motion399` | 없음. 궤적 재생 | `motion.launch.py` |
+| `supermimic_track3` | 없음. 모션 셋(`A08`·`C02`·`B03`) 중 하나를 재생. 실물 미검증 | `tracking.launch.py` (`motion:=C02` 등. **필수**) |
 
-**모션 추종 정책만 런치가 다름** (`motion.launch.py`). 정책 런치는 **둘 중 하나만**
-띄울 것 -- 둘 다 띄우면 같은 `joint_targets` 에 두 노드가 목표각을 냄.
+**모션 추종 정책은 런치가 다름** -- `motion545`·`motion399` 는 `motion.launch.py`,
+`supermimic_track3` 는 `tracking.launch.py`. 정책 런치는 **셋 중 하나만** 띄울 것 -- 둘
+이상 띄우면 같은 `joint_targets` 에 두 노드가 목표각을 냄.
 
 `checkpoint:=` 로 다른 체크포인트를 고름 (`4500` 스쿼트, `37400` 걷기 예전 기본. 지금
 기본은 49999). 안 주면 계약의 기본값임. `stair_slope` 는 `99998` 하나뿐임.
@@ -220,6 +223,40 @@ ros2 launch huphy_ros local.launch.py config:=$HOME/HUPHY/config/robot.yaml \
 - 불러온 파일은 정책 노드 시작 로그의 `가중치 .../kpkd09to11_100000.pt` 로 확인함.
 - 없는 이름을 주면 정책 노드가 `체크포인트 ... 가 없음 (있는 것: [...])` 을 내고 시작하지 않음.
 
+#### `supermimic_track3` 의 모션 셋
+
+정책 파일(`policy.onnx`)은 하나이고, `tracking.launch.py` 의 `motion:=` 으로 **따라갈
+모션**을 고름. 체크포인트를 고르는 것이 아님.
+
+| `motion:=` | 동작 | 길이 | 필요한 빈 공간 |
+|---|---|---|---|
+| `C02` | 제자리, 왼발 지지 | 17.40 s | 거의 제자리. **처음에는 이것** |
+| `A08` | 서 있다가 앞으로 걷기 시작. 걷는 도중(0.78 m/s)에 클립이 끝남 | 3.26 s | 앞으로 3.5 m |
+| `B03` | 오른쪽으로 호를 그리며 걷기. 걷는 도중(1.01 m/s)에 끝남 | 5.86 s | 앞·오른쪽 각 3.5 m |
+
+```bash
+# 2 PC -- 작업 PC 에서. 셋 중 하나
+ros2 launch huphy_ros tracking.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3 motion:=C02
+ros2 launch huphy_ros tracking.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3 motion:=A08
+ros2 launch huphy_ros tracking.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3 motion:=B03
+```
+
+- **`motion:=` 에 기본값이 없음.** 안 주면 `motion 파라미터로 모션을 고를 것: ['A08',
+  'C02', 'B03']` 을 내고 시작하지 않음 -- 걷는 모션이 실수로 뜨지 않게 함. 없는 이름도
+  같은 목록을 내고 멈춤.
+- 순서는 **C02 → A08 → B03** 권장 (꾸러미 `RELEASE_README.md` 6절).
+- **모션은 `tracking_node` 에서만 고름.** 패드에는 `motion` 인자가 없고
+  `policy:=$HOME/HUPHY/config/policies/supermimic_track3` 만 줌. 패드는 버튼만 씀.
+- 바꾸려면 `tracking_node` 를 끄고 다른 `motion:=` 으로 다시 띄움. 돌고 있는 노드에서
+  바꾸는 방법은 없음.
+- 지금 뜬 모션은 시작 로그의 `모션 C02 (871프레임 17.40초)` 와 `policy_status` 의
+  `motion` 칸으로 확인함.
+- 1 PC 에서도 `local.launch.py` 가 아니라 터미널 둘로 띄움 (`control.launch.py` +
+  `tracking.launch.py`, 아래 1-1).
+- `start_policy` 를 **두 번** 부름 -- 첫 번째는 정책을 켜서 첫 자세로 서게 하고
+  (`hold_start`), 두 번째는 클립을 재생함 (`play`). 아래 [`tracking_node`](#tracking_node).
+- `onnxruntime` 이 필요함 (`pip install onnxruntime`). 없으면 노드가 그 이유를 내고 멈춤.
+
 ---
 
 ## 1 PC 로 돌릴 때
@@ -242,7 +279,8 @@ ros2 launch huphy_ros local.launch.py config:=$HOME/HUPHY/config/robot.yaml \
 | 7 | 서비스 호출·토픽 확인용 빈 터미널 (1-4 부터) |
 
 **`local.launch.py` 는 속도 명령 정책만 띄움** (`control` + `policy`). 모션 추종
-정책은 1 PC 에서도 터미널 둘로 띄울 것 -- `control.launch.py` 와 `motion.launch.py`.
+정책은 1 PC 에서도 터미널 둘로 띄울 것 -- `control.launch.py` 와 `motion.launch.py`
+(`supermimic_track3` 는 `tracking.launch.py`).
 한 런치로 묶지 않은 이유: `local.launch.py` 에 둘을 같이 넣으면 `policy_node` 와
 `motion_node` 가 같은 `joint_targets` 에 목표각을 냄.
 
@@ -277,6 +315,9 @@ id)이 어긋나 있으면 여기서 멈춤 -- 아래 [안 될 때](#안-될-때
 ```bash
 ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml   # 터미널 1
 ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545   # 터미널 1'
+
+# SuperMimic (supermimic_track3) -- 터미널 1' 대신. motion:= 은 A08 · C02 · B03 중 하나
+ros2 launch huphy_ros tracking.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3 motion:=C02
 ```
 
 로봇 없이 점검할 때는 `huphy-can up` 대신 가짜 채널을 올리고 `config:=/tmp/robot_vcan.yaml`
@@ -362,6 +403,7 @@ ros2 service call /huphy/approach std_srvs/srv/Trigger
 정책은 **궤적의 시작 프레임 자세**로 감 (`start_frame`, 기본 0). 학습이 그 자세에서
 에피소드를 시작하기 때문임 -- 기본자세로 가면 재생을 누른 순간 기준과 실측이 10~20도
 벌어진 채로 들어감. `motion_node` 로그가 지금 자세에서 몇 도 가는지 적음.
+`supermimic_track3` 는 고른 모션의 첫 프레임 자세로 감 (모션마다 다름).
 
 ### 1-6. 정책 시작  `[터미널 7]`
 
@@ -373,6 +415,10 @@ ros2 service call /huphy/start_policy std_srvs/srv/Trigger
 
 신경망으로 바뀜. `stage` 가 `ready -> running`. **`ready` 가 아니면 거절**하고 이유를 줌
 (먼저 approach / 아직 가는 중 n초).
+
+**`supermimic_track3` 는 두 번 부름.** 첫 번째에 정책이 첫 자세로 서서 균형을 잡고
+(`phase` = `hold_start`), 3초 이상 보고 괜찮으면 두 번째에 클립이 재생됨 (`play`).
+패드는 RB+Menu 를 두 번.
 
 어느 정책인지는 1-1 의 `policy:=` 로 정해짐 -- 바꾸려면 `disable` 후 런치를 다시 띄움
 (제어 노드도 같이 뜨는 런치라서). 지금 불린 것은
@@ -445,7 +491,7 @@ ros2 service call /huphy/stop_policy std_srvs/srv/Trigger    # 정책 끔. 이 �
 | 터미널 | PC | 띄울 것 |
 |---|---|---|
 | 1 | 제어 | `huphy-can up` 후 `ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml` |
-| 2 | 작업 | 속도 명령 정책 `ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/walk` <br> 모션 추종 정책 `ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545` |
+| 2 | 작업 | 속도 명령 정책 `ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/walk` <br> 모션 추종 정책 `ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545` <br> SuperMimic `ros2 launch huphy_ros tracking.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3 motion:=C02` |
 | 3 | 작업 | 조작 하나 -- `teleop.launch.py` / `gamepad.launch.py` / `cmd_node` / `ros2 topic pub` |
 | 4 | 작업 | 기록할 때만 `ros2 launch huphy_ros log.launch.py` -- **정책 시작 전에** |
 | 5 | 전류계를 꽂은 쪽 | 전류계를 꽂았을 때만 `ros2 launch huphy_ros current.launch.py` |
@@ -482,7 +528,7 @@ ros2 launch huphy_ros control.launch.py config:=$HOME/HUPHY/config/robot.yaml
 
 ### 2-2. 정책 노드 띄우기  `[작업 PC, 터미널 2]`
 
-**여섯 중 하나만** 침 -- 어느 정책을 돌릴지 고르는 것. 마지막 하나는 런치가 다름.
+**아래 중 하나만** 침 -- 어느 정책을 돌릴지 고르는 것. 마지막 둘은 런치가 다름.
 
 ```bash
 # 걷기 -- /huphy/cmd_vel 로 앞뒤·회전 속도를 줌
@@ -507,6 +553,10 @@ ros2 launch huphy_ros policy.launch.py policy:=$HOME/HUPHY/config/policies/squat
 # 모션 추종 -- 줄 명령이 없음. 꾸러미의 궤적 659프레임을 13.16초 동안 재생
 ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motion545
 #   또는 policy:=$HOME/HUPHY/config/policies/motion399
+
+# SuperMimic 모션 추종 (supermimic_track3) -- 모션 셋 중 하나를 motion:= 으로. 실물 미검증
+ros2 launch huphy_ros tracking.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3 motion:=C02
+#   또는 motion:=A08 / motion:=B03 (위 [supermimic_track3 의 모션 셋](#supermimic_track3-의-모션-셋))
 ```
 
 정책 꾸러미를 불러 두고 제어 PC 의 `joint_states` 를 받기 시작함. **띄우기만 하면
@@ -515,6 +565,9 @@ ros2 launch huphy_ros motion.launch.py policy:=$HOME/HUPHY/config/policies/motio
 `motion.launch.py` 는 `motion_node` 를 띄움 (아래 [`motion_node`](#motion_node)).
 단계·서비스는 `policy_node` 와 같고 끝에 `done` 이 하나 더 있음. 명령 토픽
 (`cmd_vel`/`h_star`)은 값으로 안 쓰고 조작 노드가 살아 있는지만 봄.
+
+`tracking.launch.py` 는 `tracking_node` 를 띄움 (아래 [`tracking_node`](#tracking_node)).
+서비스는 같고, `start_policy` 를 두 번 부름 (정책 켜기 -> 클립 재생).
 
 ### 2-3. 조작 띄우기  `[작업 PC, 터미널 3]`
 
@@ -595,6 +648,7 @@ ros2 service call /huphy/approach std_srvs/srv/Trigger
 정책은 **궤적의 시작 프레임 자세**로 감 (`start_frame`, 기본 0). 학습이 그 자세에서
 에피소드를 시작하기 때문임 -- 기본자세로 가면 재생을 누른 순간 기준과 실측이 10~20도
 벌어진 채로 들어감. `motion_node` 로그가 지금 자세에서 몇 도 가는지 적음.
+`supermimic_track3` 는 고른 모션의 첫 프레임 자세로 감 (모션마다 다름).
 
 ### 2-7. 정책 시작  `[작업 PC, 터미널 8]`
 
@@ -606,6 +660,10 @@ ros2 service call /huphy/start_policy std_srvs/srv/Trigger
 
 신경망으로 바뀜. `stage` 가 `ready -> running`. **`ready` 가 아니면 거절**하고 이유를 줌
 (먼저 approach / 아직 가는 중 n초).
+
+**`supermimic_track3` 는 두 번 부름.** 첫 번째에 정책이 첫 자세로 서서 균형을 잡고
+(`phase` = `hold_start`), 3초 이상 보고 괜찮으면 두 번째에 클립이 재생됨 (`play`).
+패드는 RB+Menu 를 두 번.
 
 어느 정책인지는 2-2 에서 정해짐 -- 여기서 고르지 않음. 지금 불린 것은
 `ros2 topic echo /huphy/policy_status --once` 의 `hardware_id`. 바꾸려면 정책 런치를
@@ -745,6 +803,10 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/squa
 
 # 모션 추종 -- 스틱이 할 일이 없음. 버튼만 씀
 ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/motion545
+
+# SuperMimic 모션 추종 (supermimic_track3) -- 버튼만. 모션(A08·C02·B03)은 tracking_node 의
+# motion:= 으로 정하고 여기는 이 한 줄. RB+Menu 첫 번째 = 정책 켬, 두 번째 = 클립 재생
+ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/supermimic_track3
 ```
 
 | 패드 | 하는 일 |
@@ -755,7 +817,7 @@ ros2 launch huphy_ros gamepad.launch.py policy:=$HOME/HUPHY/config/policies/moti
 | 십자키 세로 | `h_star` 높이. `accel`(기본 0.05 m/s)씩 움직이고 계약의 범위에서 멈춤 |
 | **RB** | 누르고 있는 동안에만 명령이 먹음. 떼면 속도 0, 높이는 마지막 값 유지 |
 | **A** | 기준 자세로 (`approach`). **토크가 켜져 있을 때만** |
-| **RB + Menu** | 정책 시작 (`start_policy`). **RB 를 누르고 있어야 나감** |
+| **RB + Menu** | 정책 시작 (`start_policy`). **RB 를 누르고 있어야 나감**. `supermimic_track3` 는 두 번: 첫 번째 정책 켬(`hold_start`), 두 번째 클립 재생(`play`) |
 | **B** | 정책 끔 -> 토크 끔 (`stop_policy` -> `disable`). 노드는 계속 돎 -- 다시 View 1초부터. 노드 종료는 Ctrl-C |
 | **View 1초** | 토크 넣기 (`enable`). **1초 계속 눌러야** 한 번 나감 |
 
@@ -1341,6 +1403,61 @@ off -> approach -> ready -> running -> done
 
 꾸러미와 확인된 어긋남은 [docs/policies/motion.md](../docs/policies/motion.md).
 
+### `tracking_node`
+
+`supermimic_track3` (SuperMimic) 전용. `policy_node`·`motion_node` 와 같은 자리임 --
+**셋 중 하나만 띄울 것.** 서비스(`approach`·`start_policy`·`stop_policy`)와 토픽은
+`motion_node` 와 같음. 꾸러미 설명은 [config/policies/supermimic_track3/README.md](../config/policies/supermimic_track3/README.md).
+
+| 이름 | 기본 | 무엇 |
+|---|---|---|
+| `policy` | 없음. **필수** | 꾸러미 폴더 (`config/policies/supermimic_track3`) |
+| `motion` | 없음. **필수** | `A08` · `C02` · `B03`. 없거나 틀리면 목록을 내고 멈춤 |
+| `end_hold` | `first_pose` | 클립 끝난 뒤. `first_pose` = 첫 자세로 돌아가 균형, `last_pose` = 끝 자세로 균형. A08 은 `last_pose` 에서 50판 중 8판 넘어짐 (릴리스 시뮬) |
+| `clip_margin_deg` | 0.0 | 목표각을 계약의 `target_clip_rad` 보다 이만큼 더 안쪽으로 자름 |
+| `state_stale_ms` | 60.0 | 관절·IMU 가 이보다 낡으면 목표각을 안 냄 |
+| `approach_s` | 3.0 | 첫 프레임 자세로 옮기는 시간 |
+| `cmd_timeout_s` | 0.5 | 명령 토픽이 이만큼 안 오면 조작 노드가 죽은 것으로 봄 |
+| `stop_on_cmd_loss` | true | 그때 **정책을 멈춤** -> 제어 노드가 감쇠 후 토크 끔 |
+
+주기는 계약의 50Hz 고정임 (`hz` 파라미터 없음). 체크포인트도 없음 -- 정책 파일이 하나임.
+
+```
+off -> approach -> ready -> running
+                             hold_start --start_policy--> play --(클립 끝)--> hold_end
+```
+
+| `stage` | `phase` | 하는 일 |
+|---|---|---|
+| `approach` | - | 고른 모션의 첫 프레임 자세로 `approach_s` 초 동안 보간 |
+| `ready` | - | 그 자세를 고정 목표각으로 냄. 정책 안 씀 |
+| `running` | `hold_start` | **정책이** 첫 자세로 서서 균형. 켤 때의 요(yaw)가 클립의 시작 방향이 됨 |
+| `running` | `play` | 한 주기에 한 프레임씩 따라감 |
+| `running` | `hold_end` | 클립 끝. `end_hold` 자세로 균형. **스스로 꺼지지 않음** -- 로봇을 받치고 `stop_policy` |
+
+`start_policy` 는 `ready` 에서 한 번(정책 켬), `hold_start` 에서 한 번 더(재생). 그 밖에서
+부르면 거절하고 이유를 줌. 다시 하려면 `stop_policy` -> `approach` -> `start_policy`.
+
+`running` 하나로 내는 이유: `log_node` 가 `running` 동안 쌓으므로 `hold_start` 부터
+`hold_end` 까지가 한 파일에 들어감. 기록의 `checkpoint` 칸에는 모션 이름이 들어감.
+
+**자세 쿼터니언을 씀** (`/huphy/imu` 의 `orientation`, (w, x, y, z)). `/huphy/gravity` 는
+안 씀. IMU 가 자세를 안 주면(`orientation_covariance[0] = -1`, 오일러로 받는 IMU) 정책을
+켜지 않음 -- `start_policy` 가 이유와 함께 거절함.
+
+`policy_status` 에 더 나가는 칸:
+
+| 칸 | 무엇 |
+|---|---|
+| `phase` | `hold_start` / `play` / `hold_end`. 정책이 안 돌면 `-` |
+| `motion` | 고른 모션 |
+| `frame` · `frames` · `progress` | 재생 위치 |
+| `outside_linkage_table` | 크랭크각이 링키지 표 밖이었던 주기 수. **0 보다 커지면 에러 로그** -- 로봇을 받치고 멈출 것 |
+| `clipped_targets` | 목표각이 `target_clip_rad` 에 잘린 주기 수 |
+
+**제어 노드의 최대 편차 50°(`max_delta_deg`)에 걸릴 수 있음.** 이 정책은 목표각을 실제
+각도에서 멀리 두어 토크를 냄 -- 릴리스 시뮬에서 A08 최대 49.4°, B03 48.1°, C02 35.7°.
+
 ### `teleop_node`
 
 | 이름 | 기본 | 무엇 |
@@ -1618,7 +1735,7 @@ policy_node
 받음      /huphy/joint_targets        관절 목표각 12개
           /huphy/enable, /disable     서비스
 보냄      /huphy/joint_states         모터 12개 위치·속도·토크 (발목은 ankle_a/b)
-          /huphy/imu                  각속도·가속도
+          /huphy/imu                  각속도·가속도·자세 쿼터니언 (자세는 tracking_node 만 씀)
           /huphy/gravity              중력방향 3칸
           /huphy/loop_status          주기·밀림·무응답
           /huphy/debug/control_info   주기·수거 대기·관절 이름·모델명·가동범위 (1회)
@@ -1900,6 +2017,7 @@ PC 간 시계를 안 맞춤 (결정 9). 각 노드가 **자기 시계로 마지�
 | `huphy_ros/freshness.py` | 받은 값과 그 나이. 낡음 판정 | **안 씀** |
 | `huphy_ros/control_node.py` | `ControlLoop` 를 자기 스레드에서. CAN | 씀 |
 | `huphy_ros/policy_node.py` | 20ms 타이머 추론. 접근 단계 | 씀 |
+| `huphy_ros/tracking_node.py` · `launch/tracking.launch.py` | SuperMimic 모션 추종 (`supermimic_track3`). 러너는 `huphy/control/tracking.py` 가 감쌈 | 씀 |
 | `huphy_ros/logbridge.py` | 파이썬 `logging` → ROS 로그. 노드 시작 때 붙임 | 씀 |
 | `huphy_ros/linkage.py` | 크랭크각 -> 발 자세·막대 각도 (URDF 치수). RViz 용 | **안 씀** |
 | `huphy_ros/linkage_node.py` · `launch/view.launch.py` · `urdf/` · `meshes/` · `rviz/` | RViz 로 보기. URDF 는 `urdf/make_urdf.py` 로 만듦 | 씀 |

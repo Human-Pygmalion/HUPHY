@@ -958,6 +958,8 @@ Ctrl-Q 까지 계속함. 끝나면 실패 집계를 찍음. 자세한 것은 [6�
 정책은 꾸러미에 든 궤적을 재생함 (줄 값이 없음). ROS 에서는 노드가 갈림 --
 `policy_node` / `motion_node` ([ros/README.md](ros/README.md)).
 모션 추종 꾸러미는 [docs/policies/motion.md](docs/policies/motion.md).
+SuperMimic 꾸러미 `supermimic_track3` 는 계약 형식이 달라 `huphy-run` 으로 안 돌고 ROS
+`tracking_node` 만 있음 ([꾸러미 README](config/policies/supermimic_track3/README.md)).
 
 | `--policy` | 무엇 | 입력 | 명령 (`--cmd`) |
 |---|---|---|---|
@@ -968,6 +970,7 @@ Ctrl-Q 까지 계속함. 끝나면 실패 집계를 찍음. 자세한 것은 [6�
 | `squat` | 목표 골반 높이로 앉았다 일어섬 | 43 | `h_star` m. 0.65~0.895, 기본 0.8914 |
 | `motion545` | 기준 궤적 659프레임 재생 (모션 추종) | 114 | **없음** -- 따라갈 궤적이 꾸러미 안에 있음 |
 | `motion399` | 기준 궤적 1511프레임 재생 (모션 추종) | 114 | **없음** -- 같음 |
+| `supermimic_track3` | 모션 셋(`C02`·`A08`·`B03`) 중 하나 재생. **ROS `tracking_node` 만**, 실물 미검증 | 10 × 66 + 630 | **없음**. 모션은 `motion:=` |
 
 ```bash
 huphy-run --policy walk --cmd vx=0.5   # 걷기, 앞으로 0.5m/s

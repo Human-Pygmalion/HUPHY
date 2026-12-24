@@ -16,6 +16,7 @@
 있음   모델 출력 -> 관절 목표        src/huphy/control/deploy.py   DeployPolicy.joint_targets()
 있음   .pt 파일 -> 부를 수 있는 함수  src/huphy/control/rsl_rl.py   load()    rsl_rl (PPO)
                                     src/huphy/control/fast_sac.py load()    FastSAC
+있음   SuperMimic 꾸러미 (계약이 다름) src/huphy/control/tracking.py load()   릴리스 러너 + ONNX. ROS tracking_node 만
 있음   실행 파일                     src/huphy/scripts/run.py      main()
 없음   상태 기계
 없음   토크 가드
@@ -60,11 +61,22 @@ config/policies/
     deploy_contract.json     학습 쪽 export_deploy.py 가 만든 것 그대로
     policy_5000.pt (기본)  policy_4500.pt  policy_4000.pt
     README.md                학습 쪽 꾸러미 README (참고용)
+  supermimic_track3/         ** deploy.py 가 아니라 control/tracking.py 가 읽음 **
+    deploy_contract.json     릴리스 계약 그대로 (actions 칸이 없음 -> deploy.load 는 ContractError)
+    policy.onnx              정책 하나. 입력 obs_hist 10x66 + goal 630
+    tracking_runner.py       릴리스 러너 그대로. sha256 이 SHA256SUMS.txt 와 다르면 안 불러옴
+    motions/A08·C02·B03.npz  따라갈 모션 셋. ROS tracking_node 의 motion:= 으로 고름
+    README.md                이 저장소가 씀. RELEASE_README.md 는 릴리스 것
 ```
 
 새 정책은 폴더 하나를 넣으면 됨. 코드는 안 바뀜 -- **학습 프로그램이 같으면.** 다른
 학습 프로그램의 가중치는 `deploy.LOADERS` 에 로더 하나를 더하고 계약의 체크포인트에
 `format` 을 적음 (`fast_sac` 이 그렇게 들어옴). `format` 이 없으면 `rsl_rl` 임.
+
+**관찰·가중치 형식이 통째로 다른 꾸러미는 `deploy.py` 에 넣지 않음.** SuperMimic
+(`supermimic_track3`)은 관찰 이력·앞으로 올 기준 프레임·쿼터니언을 받고 가중치가
+ONNX 라서, 릴리스가 같이 준 `tracking_runner.py` 를 `control/tracking.py` 가 그대로
+불러 씀. `huphy-run` 은 이 꾸러미를 안 돌림 -- ROS `tracking_node` 만.
 
 ### 0.2 계약의 어느 값이 어디로 가나
 
