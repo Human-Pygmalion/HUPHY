@@ -19,6 +19,7 @@ imu = ["pyserial>=3.5"]
 current = ["pyserial>=3.5"]
 sim = ["mujoco>=3.17"]
 teleop = ["pygame>=2.1"]
+tracking = ["onnxruntime>=1.16"]
 
 [project.scripts]
 huphy-commission = "huphy.scripts.commission:main"

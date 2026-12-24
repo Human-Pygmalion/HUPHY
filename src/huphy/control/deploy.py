@@ -714,6 +714,13 @@ def load(path: "str | Path") -> DeployPolicy:
         raise ContractError(f"계약 파일이 없음: {file}")
     c = json.loads(file.read_text(encoding="utf-8"))
     name = str(c.get("package") or file.parent.name)
+    if "actions" not in c and isinstance(c.get("motions"), dict):
+        # SuperMimic 꾸러미 (supermimic_track3). 계약 형식이 달라 control/tracking.py 가 읽음
+        raise ContractError(
+            f"{file.parent.name}: SuperMimic 모션 추종 꾸러미임 -- 이 계약 형식이 아님. "
+            f"ROS 의 tracking_node 로만 돌림 (ros2 launch huphy_ros tracking.launch.py)")
+    if "actions" not in c:
+        raise ContractError(f"{name}: 계약에 actions 가 없음")
 
     actions = sorted(c["actions"], key=lambda a: a["index"])
     order = tuple(robot_name(a["joint"]) for a in actions)
