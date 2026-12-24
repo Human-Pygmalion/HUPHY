@@ -94,7 +94,7 @@ from rclpy.signals import SignalHandlerOptions
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 
-from huphy.control import deploy
+from huphy.control import deploy, tracking
 
 from . import logbridge
 
@@ -152,6 +152,10 @@ class CmdNode(Node):
         folder = self.get_parameter("policy").value
         if not folder:
             raise SystemExit("policy 파라미터에 정책 꾸러미 폴더를 줄 것 (policy_node 와 같은 것)")
+        if tracking.is_package(Path(folder)):
+            raise SystemExit(
+                f"{Path(folder).name}: 조작할 명령이 없는 모션 추종 정책임. "
+                f"tracking_node 를 띄우고 패드(gamepad.launch.py)나 ros2 service call 로 시작할 것")
         try:
             self.policy = deploy.load(Path(folder))
         except (deploy.ContractError, ValueError, OSError) as e:

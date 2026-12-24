@@ -120,7 +120,7 @@ from sensor_msgs.msg import Joy
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 
-from huphy.control import deploy, teleop
+from huphy.control import deploy, teleop, tracking
 
 from . import logbridge
 from .teleop_node import _name_values
@@ -195,7 +195,12 @@ class GamepadNode(Node):
         if not folder:
             raise SystemExit("policy 파라미터에 정책 꾸러미 폴더를 줄 것 (policy_node 와 같은 것)")
         try:
-            self.policy = deploy.load(Path(folder))
+            # SuperMimic 꾸러미(supermimic_track3)는 계약이 달라 deploy.load 로 못 읽음.
+            # 명령 칸이 없는 정책이라 이름만 있으면 됨 -- 버튼만 쓰는 패드가 됨.
+            if tracking.is_package(Path(folder)):
+                self.policy = tracking.Commandless(Path(folder))
+            else:
+                self.policy = deploy.load(Path(folder))
         except (deploy.ContractError, ValueError, OSError) as e:
             raise SystemExit(f"{e}") from e
         self.buttons_only = not self.policy.commands
