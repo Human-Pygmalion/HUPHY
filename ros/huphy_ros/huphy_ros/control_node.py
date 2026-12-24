@@ -486,6 +486,13 @@ class ControlNode(Node):
             m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z = gyro
             (m.linear_acceleration.x, m.linear_acceleration.y,
              m.linear_acceleration.z) = accel
+            quat = convert.imu_orientation(state)
+            if quat is None:
+                # ROS 규약: 공분산 첫 칸 -1 = 자세 없음
+                m.orientation_covariance[0] = -1.0
+            else:
+                (m.orientation.w, m.orientation.x, m.orientation.y,
+                 m.orientation.z) = quat
             self.imu_pub.publish(m)
 
             g = Vector3Stamped()

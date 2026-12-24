@@ -23,7 +23,7 @@
 from __future__ import annotations
 
 import math
-from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from huphy.robots.biped import SEP
 
@@ -243,3 +243,26 @@ def imu_arrays(state) -> Tuple[List[float], List[float], List[float]]:
         [float(v) for v in state.accel_mps2],
         [float(v) for v in state.gravity],
     )
+
+
+QUAT_KEYS = ("qw", "qx", "qy", "qz")
+
+
+def imu_orientation(state) -> Optional[Tuple[float, float, float, float]]:
+    """`ImuState` -> 자세 쿼터니언 `(w, x, y, z)`. 센서가 안 주면 `None`.
+
+    EBIMU 드라이버가 `extra` 의 `qw..qz` 에 도면 축 기준으로 바꿔 넣어 둔 것을 그대로
+    꺼냄 (`sensors/ebimu/protocol.py` 의 `to_quaternion`). 중력방향도 같은 쿼터니언에서
+    나오므로 기준 축이 같음. 오일러로 받는 센서(xsens)는 이 칸이 없어서 `None`.
+
+    `sensor_msgs/Imu` 의 `orientation` 에 넣음 (`x, y, z, w` 칸 이름으로). 속도 명령
+    정책은 안 씀 -- `tracking_node` 가 씀.
+    """
+    extra = getattr(state, "extra", None) or {}
+    if not all(k in extra for k in QUAT_KEYS):
+        return None
+    q = tuple(float(extra[k]) for k in QUAT_KEYS)
+    norm = math.sqrt(sum(v * v for v in q))
+    if not all(math.isfinite(v) for v in q) or norm < 0.5:
+        return None
+    return q  # type: ignore[return-value]

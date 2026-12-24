@@ -168,6 +168,30 @@ class TestImu:
         _, _, gravity = convert.imu_arrays(ImuState(gravity=(0.1, 0.2, -0.97)))
         assert gravity == pytest.approx([0.1, 0.2, -0.97])
 
+    def test_orientation_is_the_quaternion_the_driver_made(self):
+        """EBIMU 가 보낸 `(z, y, x, w)` 를 드라이버가 바꾼 `(w, x, y, z)` 그대로 나감.
+
+        중력방향도 같은 쿼터니언에서 나와야 함 -- 둘의 기준 축이 같다는 뜻.
+        """
+        from huphy.sensors.base import gravity_from_quat
+        from huphy.sensors.ebimu import protocol
+        state = protocol.to_state({"quat": (0.1, -0.2, 0.3, 0.927)})
+        q = convert.imu_orientation(state)
+        assert q == pytest.approx(protocol.to_quaternion((0.1, -0.2, 0.3, 0.927)))
+        assert q[0] == pytest.approx(0.927)              # w 가 앞
+        assert state.gravity == pytest.approx(gravity_from_quat(q))
+
+    def test_no_quaternion_means_none(self):
+        """오일러로 받는 센서(xsens)나 못 받은 상태. `control_node` 가 공분산 -1 로 냄."""
+        from huphy.sensors.base import ImuState
+        assert convert.imu_orientation(ImuState()) is None
+        assert convert.imu_orientation(ImuState(extra={"roll": 1.0})) is None
+
+    def test_a_zero_quaternion_is_not_an_orientation(self):
+        from huphy.sensors.base import ImuState
+        zero = {"qw": 0.0, "qx": 0.0, "qy": 0.0, "qz": 0.0}
+        assert convert.imu_orientation(ImuState(extra=zero)) is None
+
 
 # ===========================================================================
 # 한 바퀴
